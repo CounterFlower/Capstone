@@ -213,7 +213,6 @@
             </form>
 
             <div style="margin-top: 14px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-                <a class="back-link" href="{{ route('admin.register') }}">Create Admin Account</a>
                 <a class="back-link" href="{{ route('home') }}">Back to Public Site</a>
             </div>
         </section>
