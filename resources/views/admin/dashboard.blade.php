@@ -1054,7 +1054,6 @@
                                     <option value="Barangay Kagawad">Barangay Kagawad</option>
                                     <option value="Administrative Clerk">Administrative Clerk</option>
                                     <option value="BHW">Barangay Health Worker (BHW)</option>
-                                    <option value="Super Admin">Super Admin</option>
                                 </select>
                             </label>
                             <label class="form-field">Account Password
