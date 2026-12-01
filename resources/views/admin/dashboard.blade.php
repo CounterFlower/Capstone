@@ -910,7 +910,7 @@
                             @forelse ($events as $event)
                                 @php
                                     $eventId = $event->Event_ID ?? $event->id ?? null;
-                                    $title = $event->Event_Name ?? $event->title ?? 'Untitled Event';
+                                    $eventTitle = $event->Event_Name ?? $event->title ?? 'Untitled Event';
                                     $venue = $event->Location ?? $event->venue ?? 'TBA';
                                     $capacity = (int)($event->Available_Slots ?? $event->available_slots ?? 0);
                                     $registered = (int)($event->registered_count ?? 0);
@@ -925,7 +925,7 @@
                                         #EV-{{ str_pad($eventId, 3, '0', STR_PAD_LEFT) }}
                                     </td>
                                     <td style="padding: 10px; font-weight: 600; color: #0f172a;">
-                                        {{ $title }}
+                                        {{ $eventTitle }}
                                     </td>
                                     <td style="padding: 10px; color: #475569; white-space: nowrap;">
                                         {{ $startDate }}<br><small style="color: #64748b;">{{ $startTime }}</small>
