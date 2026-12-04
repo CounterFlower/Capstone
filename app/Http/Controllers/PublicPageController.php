@@ -162,7 +162,7 @@ public function home()
         return view('public.documents');
     }
 
-    public function submitDocumentRequest(Request $request)
+public function submitDocumentRequest(Request $request)
     {
         $payload = $request->validate([
             'first_name' => ['required', 'string', 'max:255'],
@@ -191,7 +191,16 @@ public function home()
         try {
             $result = $this->residentService->submitDocumentRequest($payload);
 
-            return redirect()->route('public.documents')->with('status', 'Document request submitted successfully for '.$result->resident_name.'.');
+            // Extract Request_ID from $result (or fall back to the latest record if not returned on the object)
+            $rawId = $result->Request_ID ?? $result->request_id ?? $result->id ?? DB::table('document_request')->max('Request_ID');
+            $formattedReqId = '#DOC-' . str_pad((string) $rawId, 3, '0', STR_PAD_LEFT);
+
+            return redirect()->route('public.documents')->with([
+                'status'               => 'Document request submitted successfully for ' . ($result->resident_name ?? $payload['first_name'] . ' ' . $payload['last_name']) . '.',
+                'document_submitted'   => true,
+                'submitted_request_id' => $formattedReqId,
+                'submitted_doc_type'   => $payload['document_type'],
+            ]);
         } catch (\RuntimeException $exception) {
             return back()->withErrors([
                 'resident_match' => $exception->getMessage(),
