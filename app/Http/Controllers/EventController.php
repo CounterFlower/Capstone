@@ -163,7 +163,7 @@ class EventController extends Controller
             ->with('status', 'Event deleted successfully.');
     }
 
-    public function printAttendees(int $event_id)
+  public function printAttendees(int $event_id)
     {
         try {
             if (! session('is_admin')) {
@@ -176,27 +176,68 @@ class EventController extends Controller
 
             abort_if(! $event, 404, 'Scheduled event not found.');
 
-            $regTable = Schema::hasTable('event_registration')
-                ? 'event_registration'
-                : (Schema::hasTable('event_registrations') ? 'event_registrations' : 'event_registration');
+            // Auto-detect the actual registration/attendance table name in MySQL
+            $candidates = [
+                'event_attendees',
+                'event_attendee',
+                'event_rsvp',
+                'event_rsvps',
+                'event_signup',
+                'event_signups',
+                'event_registration',
+                'event_registrations',
+            ];
 
-            $attendees = DB::table($regTable)
-                ->leftJoin('resident', "{$regTable}.Resident_ID", '=', 'resident.Resident_ID')
-                ->leftJoin('household', 'resident.Household_Index', '=', 'household.Household_Index')
-                ->where("{$regTable}.Event_ID", $event_id)
-                ->select([
-                    "{$regTable}.*",
-                    'resident.First_Name',
-                    'resident.Middle_Name',
-                    'resident.Last_Name',
-                    'resident.Date_of_Birth',
-                    'resident.Contact_Number',
-                    'household.House_Number',
-                    'household.Zone_Purok',
-                ])
-                ->orderBy('resident.Last_Name', 'asc')
-                ->orderBy('resident.First_Name', 'asc')
-                ->get();
+            $regTable = null;
+            foreach ($candidates as $candidate) {
+                if (Schema::hasTable($candidate)) {
+                    $regTable = $candidate;
+                    break;
+                }
+            }
+
+            // Fallback: scan information_schema if none of the standard names matched
+            if (! $regTable) {
+                $dbName = DB::getDatabaseName();
+                $tables = DB::table('information_schema.tables')
+                    ->where('table_schema', $dbName)
+                    ->where('table_name', 'like', '%event%')
+                    ->where('table_name', '!=', 'event')
+                    ->pluck('table_name');
+
+                $regTable = $tables->first();
+            }
+
+            if (! $regTable) {
+                throw new \RuntimeException('No event registration/attendance table found in database.');
+            }
+
+            $eventFk = Schema::hasColumn($regTable, 'Event_ID')
+                ? 'Event_ID'
+                : (Schema::hasColumn($regTable, 'event_id') ? 'event_id' : 'Event_ID');
+
+            $query = DB::table($regTable)->where("{$regTable}.{$eventFk}", $event_id);
+
+            if (Schema::hasColumn($regTable, 'Resident_ID')) {
+                $query->leftJoin('resident', "{$regTable}.Resident_ID", '=', 'resident.Resident_ID')
+                    ->leftJoin('household', 'resident.Household_Index', '=', 'household.Household_Index')
+                    ->select([
+                        "{$regTable}.*",
+                        'resident.First_Name',
+                        'resident.Middle_Name',
+                        'resident.Last_Name',
+                        'resident.Date_of_Birth',
+                        'resident.Contact_Number',
+                        'household.House_Number',
+                        'household.Zone_Purok',
+                    ])
+                    ->orderBy('resident.Last_Name', 'asc')
+                    ->orderBy('resident.First_Name', 'asc');
+            } else {
+                $query->select(["{$regTable}.*"]);
+            }
+
+            $attendees = $query->get();
 
             $captain = DB::table('system_user')
                 ->whereIn('Role', ['Punong Barangay'])
