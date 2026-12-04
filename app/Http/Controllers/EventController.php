@@ -163,6 +163,68 @@ class EventController extends Controller
             ->with('status', 'Event deleted successfully.');
     }
 
+    public function printAttendees(int $event_id)
+    {
+        try {
+            if (! session('is_admin')) {
+                return redirect()->route('admin.login');
+            }
+
+            $event = DB::table('event')
+                ->where('Event_ID', $event_id)
+                ->first();
+
+            abort_if(! $event, 404, 'Scheduled event not found.');
+
+            $regTable = Schema::hasTable('event_registration')
+                ? 'event_registration'
+                : (Schema::hasTable('event_registrations') ? 'event_registrations' : 'event_registration');
+
+            $attendees = DB::table($regTable)
+                ->leftJoin('resident', "{$regTable}.Resident_ID", '=', 'resident.Resident_ID')
+                ->leftJoin('household', 'resident.Household_Index', '=', 'household.Household_Index')
+                ->where("{$regTable}.Event_ID", $event_id)
+                ->select([
+                    "{$regTable}.*",
+                    'resident.First_Name',
+                    'resident.Middle_Name',
+                    'resident.Last_Name',
+                    'resident.Date_of_Birth',
+                    'resident.Contact_Number',
+                    'household.House_Number',
+                    'household.Zone_Purok',
+                ])
+                ->orderBy('resident.Last_Name', 'asc')
+                ->orderBy('resident.First_Name', 'asc')
+                ->get();
+
+            $captain = DB::table('system_user')
+                ->whereIn('Role', ['Punong Barangay'])
+                ->orWhere('Username', 'kap')
+                ->orWhere('User_ID', 3)
+                ->first();
+
+            $staffName = session('admin_full_name') ?? session('admin_username') ?? 'Barangay Official';
+            $staffRole = ucfirst((string) session('admin_role', 'Staff-in-Charge'));
+            $captainName = $captain->Full_Name ?? 'Prince Marvin E. Azul';
+
+            return view('dashboards.event_attendees_print', [
+                'event'       => $event,
+                'attendees'   => $attendees,
+                'staffName'   => $staffName,
+                'staffRole'   => $staffRole,
+                'captainName' => $captainName,
+            ]);
+        } catch (\Throwable $e) {
+            return response(
+                '<pre style="font-family:monospace;padding:20px;color:#991b1b;background:#fef2f2;">Print Roster Error: '
+                . e($e->getMessage())
+                . '</pre>',
+                500
+            );
+        }
+    }
+
     private function removeImage(?string $image, int|string $eventId, string $action): void
     {
         if (! $image) {
@@ -197,54 +259,5 @@ class EventController extends Controller
                 'path' => $path,
             ]);
         }
-    }
-    public function printAttendees(int $event_id)
-    {
-        if (! session('is_admin')) {
-            return redirect()->route('admin.login');
-        }
-
-        $event = DB::table('event')
-            ->where('Event_ID', $event_id)
-            ->first();
-
-        abort_if(! $event, 404, 'Scheduled event not found.');
-
-        $attendees = DB::table('event_registration')
-            ->leftJoin('resident', 'event_registration.Resident_ID', '=', 'resident.Resident_ID')
-            ->leftJoin('household', 'resident.Household_Index', '=', 'household.Household_Index')
-            ->where('event_registration.Event_ID', $event_id)
-            ->select([
-                'event_registration.*',
-                'resident.First_Name',
-                'resident.Middle_Name',
-                'resident.Last_Name',
-                'resident.Date_of_Birth',
-                'resident.Gender',
-                'resident.Contact_Number',
-                'household.House_Number',
-                'household.Zone_Purok',
-            ])
-            ->orderBy('resident.Last_Name', 'asc')
-            ->orderBy('resident.First_Name', 'asc')
-            ->get();
-
-        $captain = DB::table('system_user')
-            ->whereIn('Role', ['Punong Barangay'])
-            ->orWhere('Username', 'kap')
-            ->orWhere('User_ID', 3)
-            ->first();
-
-        $staffName = session('admin_full_name') ?? session('admin_username') ?? 'Barangay Official';
-        $staffRole = ucfirst((string) session('admin_role', 'Staff-in-Charge'));
-        $captainName = $captain->Full_Name ?? 'Prince Marvin E. Azul';
-
-        return view('dashboards.event_attendees_print', [
-            'event'       => $event,
-            'attendees'   => $attendees,
-            'staffName'   => $staffName,
-            'staffRole'   => $staffRole,
-            'captainName' => $captainName,
-        ]);
     }
 }
