@@ -167,64 +167,68 @@ class DocumentRequestController extends Controller
         ]);
     }
 
-    /**
-     * Public Document Request Status Lookup by Request ID (e.g. 12, DOC-012, or #DOC-012).
+/**
+     * Public Document Request Status Lookup by Request ID (e.g. 22, DOC-022, or #DOC-022).
      */
     public function trackDocumentStatus(Request $request)
     {
-        $rawInput = trim((string) $request->input('request_id', ''));
-        $numericId = (int) preg_replace('/[^0-9]/', '', $rawInput);
+        try {
+            $rawInput = trim((string) $request->input('request_id', ''));
+            $numericId = (int) preg_replace('/[^0-9]/', '', $rawInput);
 
-        if ($numericId <= 0) {
+            if ($numericId <= 0) {
+                return response()->json([
+                    'found'   => false,
+                    'message' => 'Please enter a valid Request ID (e.g., DOC-001 or 1).',
+                ], 422);
+            }
+
+            $record = DB::table('document_request')
+                ->leftJoin('resident', 'document_request.Resident_ID', '=', 'resident.Resident_ID')
+                ->where('document_request.Request_ID', $numericId)
+                ->select([
+                    'document_request.*',
+                    'resident.First_Name',
+                    'resident.Last_Name',
+                ])
+                ->first();
+
+            if (! $record) {
+                return response()->json([
+                    'found'   => false,
+                    'message' => 'No document request found matching #DOC-' . str_pad((string) $numericId, 3, '0', STR_PAD_LEFT) . '.',
+                ], 404);
+            }
+
+            $maskedName = trim(($record->First_Name ?? 'Resident') . ' ' . mb_substr((string) ($record->Last_Name ?? ''), 0, 1) . '.');
+
+            $rawStatus = $record->Status ?? 'Pending';
+            $displayStatus = $rawStatus === 'Not Approved' ? 'Declined' : $rawStatus;
+
+            $statusDescriptions = [
+                'Pending'     => 'Your request has been received and is currently under review by barangay staff.',
+                'For Pick Up' => 'Your document is approved and ready for pick up at the Barangay Bagumbayan Hall. Please bring a valid ID and your Request ID.',
+                'Released'    => 'This document has already been claimed and released.',
+                'Declined'    => 'Your request was declined. Please visit the Barangay Hall or submit a new request with complete details.',
+            ];
+
+            $rawDate = $record->Date_Requested ?? $record->Request_Date ?? $record->created_at ?? null;
+            $docType = $record->Document_Type ?? $record->document_name ?? 'Barangay Document';
+
+            return response()->json([
+                'found'         => true,
+                'formatted_id'  => '#DOC-' . str_pad((string) $record->Request_ID, 3, '0', STR_PAD_LEFT),
+                'resident_name' => $maskedName,
+                'document_type' => $docType,
+                'purpose'       => $record->Purpose ?? $record->purpose ?? 'General Use',
+                'date_filed'    => $rawDate ? \Carbon\Carbon::parse($rawDate)->format('M d, Y h:i A') : 'N/A',
+                'status'        => $displayStatus,
+                'description'   => $statusDescriptions[$displayStatus] ?? 'Status updated.',
+            ]);
+        } catch (\Throwable $e) {
             return response()->json([
                 'found'   => false,
-                'message' => 'Please enter a valid Request ID (e.g., DOC-001 or 1).',
-            ], 422);
+                'message' => 'Lookup error: ' . $e->getMessage(),
+            ], 500);
         }
-
-        $record = DB::table('document_request')
-            ->leftJoin('resident', 'document_request.Resident_ID', '=', 'resident.Resident_ID')
-            ->leftJoin('document_types', 'document_request.Document_Type_Id', '=', 'document_types.Document_Type_Id')
-            ->where('document_request.Request_ID', $numericId)
-            ->select([
-                'document_request.Request_ID',
-                'document_request.Status',
-                'document_request.Purpose',
-                'document_request.Date_Requested',
-                'document_types.Document_Name as document_name',
-                'resident.First_Name',
-                'resident.Last_Name',
-            ])
-            ->first();
-
-        if (! $record) {
-            return response()->json([
-                'found'   => false,
-                'message' => 'No document request found matching #DOC-' . str_pad((string) $numericId, 3, '0', STR_PAD_LEFT) . '.',
-            ], 404);
-        }
-
-        $maskedName = trim(($record->First_Name ?? 'Resident') . ' ' . mb_substr((string) ($record->Last_Name ?? ''), 0, 1) . '.');
-
-        $rawStatus = $record->Status ?? 'Pending';
-        $displayStatus = $rawStatus === 'Not Approved' ? 'Declined' : $rawStatus;
-
-        $statusDescriptions = [
-            'Pending'     => 'Your request has been received and is currently under review by barangay staff.',
-            'For Pick Up' => 'Your document is approved and ready for pick up at the Barangay Bagumbayan Hall. Please bring a valid ID and your Request ID.',
-            'Released'    => 'This document has already been claimed and released.',
-            'Declined'    => 'Your request was declined. Please visit the Barangay Hall or submit a new request with complete details.',
-        ];
-
-        return response()->json([
-            'found'         => true,
-            'formatted_id'  => '#DOC-' . str_pad((string) $record->Request_ID, 3, '0', STR_PAD_LEFT),
-            'resident_name' => $maskedName,
-            'document_type' => $record->document_name ?? 'Barangay Document',
-            'purpose'       => $record->Purpose ?? 'General Use',
-            'date_filed'    => $record->Date_Requested ? \Carbon\Carbon::parse($record->Date_Requested)->format('M d, Y h:i A') : 'N/A',
-            'status'        => $displayStatus,
-            'description'   => $statusDescriptions[$displayStatus] ?? 'Status updated.',
-        ]);
     }
-}
