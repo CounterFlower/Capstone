@@ -500,6 +500,44 @@
         <section class="panels" id="residents">
             <article class="card resident-table-card">
                 <h2>Resident Profile Table</h2>
+                <article class="card resident-table-card">
+                <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 18px;">
+                    <div>
+                        <h2 style="margin: 0 0 4px 0;">Resident Profile Table</h2>
+                        <p class="subtext" style="margin: 0;">Search by Name, Resident ID, Household ID, Purok, Gender, or Civil Status.</p>
+                    </div>
+
+                    <form id="residentSearchForm" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                        <input
+                            type="text"
+                            id="residentSearchInput"
+                            placeholder="Search name, ID, household, purok, gender, civil status..."
+                            style="min-width: 300px; min-height: 40px; padding: 8px 13px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: 0.86rem; background: #ffffff;"
+                        >
+                        <button
+                            type="submit"
+                            id="residentSearchBtn"
+                            class="form-submit"
+                            style="min-height: 40px; padding: 8px 16px; font-size: 0.85rem;"
+                        >
+                            Search
+                        </button>
+                        <button
+                            type="button"
+                            id="residentResetBtn"
+                            style="display: none; min-height: 40px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; color: #475569; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;"
+                        >
+                            Clear
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Live Search Result Count Banner -->
+                <div id="residentSearchSummary" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.85rem; color: #334155;">
+                    <span id="residentCountText">
+                        Showing <strong>{{ $residentProfiles->count() }}</strong> {{ \Illuminate\Support\Str::plural('resident', $residentProfiles->count()) }}
+                    </span>
+                </div>
                 @if (session('status'))
                     <p class="badge good" style="margin-bottom: 16px;">{{ session('status') }}</p>
                 @endif
