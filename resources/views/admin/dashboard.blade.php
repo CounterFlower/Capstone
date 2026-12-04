@@ -495,12 +495,10 @@
         </section>
     @endif
 
-    <!-- RESIDENTS TAB (ALL ROLES) -->
+  <!-- RESIDENTS TAB (ALL ROLES) -->
     <section class="tab-panel {{ ($activeTab ?? 'overview') === 'residents' ? 'active' : '' }}" data-tab-panel="residents">
         <section class="panels" id="residents">
             <article class="card resident-table-card">
-                <h2>Resident Profile Table</h2>
-                <article class="card resident-table-card">
                 <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 18px;">
                     <div>
                         <h2 style="margin: 0 0 4px 0;">Resident Profile Table</h2>
@@ -538,12 +536,14 @@
                         Showing <strong>{{ $residentProfiles->count() }}</strong> {{ \Illuminate\Support\Str::plural('resident', $residentProfiles->count()) }}
                     </span>
                 </div>
+
                 @if (session('status'))
                     <p class="badge good" style="margin-bottom: 16px;">{{ session('status') }}</p>
                 @endif
                 @if ($errors->has('resident') || $errors->has('household') || $errors->has('details'))
                     <p class="badge alert" style="margin-bottom: 16px;">{{ $errors->first('resident') ?: ($errors->first('household') ?: $errors->first('details')) }}</p>
                 @endif
+
                 <div class="table-wrap">
                     <table class="table resident-table">
                         <thead>
@@ -561,10 +561,19 @@
                                 <th>Action</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="residentTableBody">
                             @foreach ($residentProfiles as $resident)
-                                <tr>
-                                    <td>{{ $resident->First_Name }} {{ $resident->Middle_Name ? $resident->Middle_Name.' ' : '' }}{{ $resident->Last_Name }}</td>
+                                @php
+                                    $fullName = trim($resident->First_Name . ' ' . ($resident->Middle_Name ? $resident->Middle_Name.' ' : '') . $resident->Last_Name);
+                                @endphp
+                                <tr class="resident-row"
+                                    data-name="{{ strtolower($fullName) }}"
+                                    data-resident-id="{{ strtolower((string) $resident->Resident_ID) }}"
+                                    data-household-id="{{ strtolower((string) ($resident->Household_Id ?? '')) }}"
+                                    data-purok="{{ strtolower((string) ($resident->Zone_Purok ?? '')) }}"
+                                    data-gender="{{ strtolower((string) ($resident->Gender ?? '')) }}"
+                                    data-civil-status="{{ strtolower((string) ($resident->Civil_Status ?? '')) }}">
+                                    <td>{{ $fullName }}</td>
                                     <td>{{ $resident->Resident_ID }}</td>
                                     <td>{{ $resident->Household_Id ?? 'Pending' }}</td>
                                     <td>{{ $resident->Zone_Purok ?? 'Not assigned' }}</td>
@@ -591,6 +600,11 @@
                                     <td colspan="11">No resident profiles found.</td>
                                 </tr>
                             @endif
+                            <tr id="residentNoMatchRow" style="display: none;">
+                                <td colspan="11" style="text-align: center; padding: 24px; color: #64748b; font-style: italic;">
+                                    No resident profiles matched your search filter.
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -653,8 +667,95 @@
                 </form>
             </article>
         </section>
-    </section>
 
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const searchForm = document.getElementById('residentSearchForm');
+                const searchInput = document.getElementById('residentSearchInput');
+                const resetBtn = document.getElementById('residentResetBtn');
+                const countText = document.getElementById('residentCountText');
+                const summaryBox = document.getElementById('residentSearchSummary');
+                const rows = Array.from(document.querySelectorAll('#residentTableBody .resident-row'));
+                const noMatchRow = document.getElementById('residentNoMatchRow');
+                const totalResidents = rows.length;
+
+                if (!searchForm || !searchInput) return;
+
+                function filterResidents() {
+                    const rawQuery = searchInput.value.trim();
+                    const q = rawQuery.toLowerCase();
+
+                    if (q === '') {
+                        rows.forEach(row => row.style.display = '');
+                        if (noMatchRow) noMatchRow.style.display = 'none';
+                        if (resetBtn) resetBtn.style.display = 'none';
+                        summaryBox.style.background = '#f8fafc';
+                        summaryBox.style.borderColor = '#e2e8f0';
+                        countText.innerHTML = `Showing <strong>${totalResidents}</strong> ${totalResidents === 1 ? 'resident' : 'residents'}`;
+                        return;
+                    }
+
+                    let matchedCount = 0;
+
+                    rows.forEach(row => {
+                        const name = row.dataset.name || '';
+                        const resId = row.dataset.residentId || '';
+                        const hhId = row.dataset.householdId || '';
+                        const purok = row.dataset.purok || '';
+                        const gender = row.dataset.gender || '';
+                        const civilStatus = row.dataset.civilStatus || '';
+
+                        const genderMatch = (q === 'male' || q === 'female')
+                            ? gender === q
+                            : gender.includes(q);
+
+                        const isPureNumber = /^\d+$/.test(q);
+                        const idMatch = isPureNumber
+                            ? (resId === q || hhId === q || purok === `purok ${q}`)
+                            : (resId.includes(q) || hhId.includes(q));
+
+                        const isMatch =
+                            name.includes(q) ||
+                            idMatch ||
+                            purok.includes(q) ||
+                            genderMatch ||
+                            civilStatus.includes(q);
+
+                        row.style.display = isMatch ? '' : 'none';
+                        if (isMatch) matchedCount++;
+                    });
+
+                    if (noMatchRow) {
+                        noMatchRow.style.display = matchedCount === 0 ? '' : 'none';
+                    }
+
+                    if (resetBtn) {
+                        resetBtn.style.display = 'inline-block';
+                    }
+
+                    summaryBox.style.background = matchedCount > 0 ? '#eff6ff' : '#fef2f2';
+                    summaryBox.style.borderColor = matchedCount > 0 ? '#bfdbfe' : '#fecaca';
+
+                    const safeQuery = rawQuery.replace(/</g, '<').replace(/>/g, '>');
+                    const label = matchedCount === 1 ? 'result' : 'results';
+                    countText.innerHTML = `Found <strong>${matchedCount}</strong> ${label} (out of ${totalResidents} total residents) for "<strong>${safeQuery}</strong>"`;
+                }
+
+                searchForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    filterResidents();
+                });
+
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', function () {
+                        searchInput.value = '';
+                        filterResidents();
+                        searchInput.focus();
+                    });
+                }
+            });
+        </script>
+    </section>
 @if (! ($isBhw ?? false))
         <!-- REQUESTS TAB (SUPER ADMIN & STAFF ONLY) -->
         <section class="tab-panel {{ in_array(($activeTab ?? ''), ['requests', 'documents']) ? 'active' : '' }}" data-tab-panel="requests">
