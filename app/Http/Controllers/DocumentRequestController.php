@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DocumentRequest;
 use App\Services\ResidentService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -167,7 +168,7 @@ class DocumentRequestController extends Controller
         ]);
     }
 
-/**
+    /**
      * Public Document Request Status Lookup by Request ID (e.g. 22, DOC-022, or #DOC-022).
      */
     public function trackDocumentStatus(Request $request)
@@ -200,7 +201,7 @@ class DocumentRequestController extends Controller
                 ], 404);
             }
 
-            $maskedName = trim(($record->First_Name ?? 'Resident') . ' ' . mb_substr((string) ($record->Last_Name ?? ''), 0, 1) . '.');
+            $maskedName = trim(($record->First_Name ?? 'Resident') . ' ' . substr((string) ($record->Last_Name ?? ''), 0, 1) . '.');
 
             $rawStatus = $record->Status ?? 'Pending';
             $displayStatus = $rawStatus === 'Not Approved' ? 'Declined' : $rawStatus;
@@ -215,13 +216,22 @@ class DocumentRequestController extends Controller
             $rawDate = $record->Date_Requested ?? $record->Request_Date ?? $record->created_at ?? null;
             $docType = $record->Document_Type ?? $record->document_name ?? 'Barangay Document';
 
+            $formattedDate = 'N/A';
+            if ($rawDate) {
+                try {
+                    $formattedDate = Carbon::parse($rawDate)->format('M d, Y h:i A');
+                } catch (\Throwable $dateErr) {
+                    $formattedDate = (string) $rawDate;
+                }
+            }
+
             return response()->json([
                 'found'         => true,
                 'formatted_id'  => '#DOC-' . str_pad((string) $record->Request_ID, 3, '0', STR_PAD_LEFT),
                 'resident_name' => $maskedName,
                 'document_type' => $docType,
                 'purpose'       => $record->Purpose ?? $record->purpose ?? 'General Use',
-                'date_filed'    => $rawDate ? \Carbon\Carbon::parse($rawDate)->format('M d, Y h:i A') : 'N/A',
+                'date_filed'    => $formattedDate,
                 'status'        => $displayStatus,
                 'description'   => $statusDescriptions[$displayStatus] ?? 'Status updated.',
             ]);
@@ -232,3 +242,4 @@ class DocumentRequestController extends Controller
             ], 500);
         }
     }
+}
