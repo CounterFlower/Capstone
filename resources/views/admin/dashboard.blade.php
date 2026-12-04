@@ -946,11 +946,14 @@
                                         </span>
                                     </td>
                                     <td style="padding: 10px; text-align: center; white-space: nowrap;">
-                                        <div style="display: inline-flex; gap: 6px;">
+                                        <div style="display: inline-flex; gap: 6px; align-items: center;">
+                                            <a href="{{ route('admin.events.print', $eventId) }}" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #0284c7; color: #ffffff; text-decoration: none; border-radius: 4px; font-size: 0.75rem; font-weight: 600;">
+                                                🖨️ Print
+                                            </a>
                                             <a href="{{ route('admin.events.edit', $eventId) }}" class="button secondary" style="padding: 4px 10px; font-size: 0.75rem;">
                                                 Edit
                                             </a>
-                                            <form method="POST" action="{{ route('admin.events.destroy', $eventId) }}" onsubmit="return confirm('Delete this event?');">
+                                            <form method="POST" action="{{ route('admin.events.destroy', $eventId) }}" onsubmit="return confirm('Delete this event?');" style="margin: 0;">
                                                 @csrf
                                                 @method('DELETE')
                                                 <input type="hidden" name="active_tab" value="events">
