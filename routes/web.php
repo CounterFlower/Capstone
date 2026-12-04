@@ -40,6 +40,7 @@ Route::get('/incident-reporting', [PublicPageController::class, 'incident'])->na
 Route::post('/incident-reporting', [PublicPageController::class, 'submitIncidentReport'])->name('public.incidents.submit');
 Route::get('/document-requests', [PublicPageController::class, 'documents'])->name('public.documents');
 Route::post('/document-requests', [PublicPageController::class, 'submitDocumentRequest'])->name('public.documents.submit');
+Route::get('/documents/track', [DocumentRequestController::class, 'trackDocumentStatus'])->name('public.documents.track');
 Route::get('/event-registration', [PublicPageController::class, 'events'])->name('public.events');
 
 // --- Pointed to EventRegistrationController ---
