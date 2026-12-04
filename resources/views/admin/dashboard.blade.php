@@ -617,7 +617,7 @@
         </section>
     </section>
 
-    @if (! ($isBhw ?? false))
+@if (! ($isBhw ?? false))
         <!-- REQUESTS TAB (SUPER ADMIN & STAFF ONLY) -->
         <section class="tab-panel {{ in_array(($activeTab ?? ''), ['requests', 'documents']) ? 'active' : '' }}" data-tab-panel="requests">
             @if (session('status'))
@@ -661,6 +661,7 @@
                                     $status = $doc->Status ?? 'Pending';
                                     $statusStyles = [
                                         'Pending'      => 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;',
+                                        'For Pick Up'  => 'background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe;',
                                         'Released'     => 'background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;',
                                         'Not Approved' => 'background: #fee2e2; color: #991b1b; border: 1px solid #fecaca;',
                                     ];
@@ -712,6 +713,12 @@
                                             @if ($status !== 'Pending')
                                                 <button type="submit" name="status" value="Pending" style="background: #eab308; color: #fff; border: 0; border-radius: 6px; padding: 4px 8px; font-size: 0.72rem; font-weight: 600; cursor: pointer;">
                                                     Pending
+                                                </button>
+                                            @endif
+
+                                            @if ($status !== 'For Pick Up')
+                                                <button type="submit" name="status" value="For Pick Up" style="background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 4px 8px; font-size: 0.72rem; font-weight: 600; cursor: pointer;">
+                                                    For Pick Up
                                                 </button>
                                             @endif
 
