@@ -78,3 +78,5 @@ Route::middleware(['admin.inactivity'])->group(function () {
 Route::get('/verify/document/{hash}', [DocumentRequestController::class, 'verifyPublicDocument'])->name('document.verify');
 Route::get('/admin/events/{event_id}/print', [EventController::class, 'printAttendees'])
         ->name('admin.events.print');
+Route::post('/admin/incidents/update-severity', [IncidentBlotterController::class, 'updateSeverity'])
+        ->name('admin.incidents.severity');
