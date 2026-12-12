@@ -133,6 +133,53 @@
                     </div>
                 @endforeach
             </div>
+            <!-- Overall Incident Report Summary (All-Time Breakdown by Active Severity Presets) -->
+        <article class="card" style="margin-bottom: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                <div>
+                    <h2 style="margin: 0 0 4px 0;">Overall Incident Report (All-Time)</h2>
+                    <p class="subtext" style="margin: 0;">Cumulative summary of all blotter reports recorded in the system categorized by severity level.</p>
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 10px;">
+                    <span style="font-size: 0.84rem; font-weight: 600; color: #334155;">Total Incidents Recorded:</span>
+                    <strong style="font-size: 1.3rem; color: #0f172a;">{{ $overallIncidentTotal ?? ($totalCases ?? 0) }}</strong>
+                </div>
+            </div>
+
+            @php
+                $overallCardThemes = [
+                    'red'    => ['bg' => '#fef2f2', 'border' => '#fecaca', 'title' => '#991b1b', 'num' => '#b91c1c', 'sub' => '#7f1d1d'],
+                    'orange' => ['bg' => '#fff7ed', 'border' => '#fed7aa', 'title' => '#9a3412', 'num' => '#c2410c', 'sub' => '#7c2d12'],
+                    'yellow' => ['bg' => '#fefce8', 'border' => '#fef08a', 'title' => '#854d0e', 'num' => '#a16207', 'sub' => '#713f12'],
+                    'green'  => ['bg' => '#f0fdf4', 'border' => '#bbf7d0', 'title' => '#166534', 'num' => '#15803d', 'sub' => '#14532d'],
+                    'blue'   => ['bg' => '#eff6ff', 'border' => '#bfdbfe', 'title' => '#1e40af', 'num' => '#1d4ed8', 'sub' => '#1e3a8a'],
+                    'slate'  => ['bg' => '#f8fafc', 'border' => '#cbd5e1', 'title' => '#334155', 'num' => '#0f172a', 'sub' => '#475569'],
+                ];
+                $totalRecorded = max(1, (int) ($overallIncidentTotal ?? ($totalCases ?? 0)));
+            @endphp
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px;">
+                @foreach ($severityPresets ?? [] as $preset)
+                    @php
+                        $themeKey = $preset->Color_Theme ?? 'yellow';
+                        $palette = $overallCardThemes[$themeKey] ?? $overallCardThemes['yellow'];
+                        $countVal = $overallSeverityCounts[$preset->Name] ?? 0;
+                        $sharePct = ($overallIncidentTotal ?? 0) > 0 ? round(($countVal / $totalRecorded) * 100, 1) : 0;
+                    @endphp
+                    <div style="padding: 14px 16px; border-radius: 10px; background: {{ $palette['bg'] }}; border: 1px solid {{ $palette['border'] }};">
+                        <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: {{ $palette['title'] }}; letter-spacing: 0.04em;">
+                            {{ $preset->Name }}
+                        </div>
+                        <div style="font-size: 1.7rem; font-weight: 800; color: {{ $palette['num'] }}; margin: 4px 0;">
+                            {{ $countVal }}
+                        </div>
+                        <div style="font-size: 0.75rem; color: {{ $palette['sub'] }};">
+                            {{ $sharePct }}% of all cases • Rank {{ $preset->Rank_Order }}
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </article>
         </article>
 
         <!-- Side-by-Side Accomplishment Line Charts (0-100%) -->
