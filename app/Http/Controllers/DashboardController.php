@@ -85,29 +85,21 @@ class DashboardController extends Controller
             ]);
         }
 
-        // Compute Daily Incident Report metrics (total filed today + breakdown by severity)
+        // Compute Daily Incident Report metrics (total filed today + breakdown by active severity presets)
         $hasSeverityCol = Schema::hasColumn('incident_blotter', 'Severity');
         $dateCol = Schema::hasColumn('incident_blotter', 'Date_Reported')
             ? 'Date_Reported'
             : (Schema::hasColumn('incident_blotter', 'Date_Filed') ? 'Date_Filed' : 'created_at');
 
         $todayIncidentsQuery = DB::table('incident_blotter')
-            ->whereDate($dateCol, now()->toDateString());
+            ->whereDate($dateCol, now()->setTimezone('Asia/Manila')->toDateString());
 
         $dailyIncidentTotal = (clone $todayIncidentsQuery)->count();
 
-        $dailySeverityCounts = [
-            'Critical' => 0,
-            'High'     => 0,
-            'Medium'   => 0,
-            'Low'      => 0,
-        ];
-
-        // Include any custom preset severities in daily counts as well
+        // Initialize counts exclusively from active severity presets (ordered highest rank to lowest)
+        $dailySeverityCounts = [];
         foreach ($severityPresets as $preset) {
-            if (! array_key_exists($preset->Name, $dailySeverityCounts)) {
-                $dailySeverityCounts[$preset->Name] = 0;
-            }
+            $dailySeverityCounts[$preset->Name] = 0;
         }
 
         if ($hasSeverityCol) {
@@ -116,11 +108,22 @@ class DashboardController extends Controller
                 ->groupBy('Severity')
                 ->pluck('total', 'Severity');
 
-            foreach ($dailySeverityCounts as $level => $count) {
-                $dailySeverityCounts[$level] = (int) ($groupedToday[$level] ?? 0);
+            foreach ($groupedToday as $sevName => $count) {
+                $matchedKey = null;
+                foreach ($dailySeverityCounts as $presetName => $existingVal) {
+                    if (strcasecmp(trim((string) $presetName), trim((string) $sevName)) === 0) {
+                        $matchedKey = $presetName;
+                        break;
+                    }
+                }
+
+                if ($matchedKey !== null) {
+                    $dailySeverityCounts[$matchedKey] += (int) $count;
+                } else {
+                    // Fallback if an older blotter still holds a renamed/legacy severity
+                    $dailySeverityCounts[$sevName] = (int) $count;
+                }
             }
-        } else {
-            $dailySeverityCounts['Medium'] = $dailyIncidentTotal;
         }
 
         // Fetch pre-defined incident categories for Case Monitoring filtering & Super Admin mapping
