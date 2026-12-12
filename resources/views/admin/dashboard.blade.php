@@ -133,7 +133,8 @@
                     </div>
                 @endforeach
             </div>
-            <!-- Overall Incident Report Summary (All-Time Breakdown by Active Severity Presets) -->
+        </article>
+                    <!-- Overall Incident Report Summary (All-Time Breakdown by Active Severity Presets) -->
         <article class="card" style="margin-bottom: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
                 <div>
@@ -179,7 +180,6 @@
                     </div>
                 @endforeach
             </div>
-        </article>
         </article>
 
         <!-- Side-by-Side Accomplishment Line Charts (0-100%) -->
