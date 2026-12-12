@@ -1487,27 +1487,30 @@
                             </thead>
                             <tbody>
                                 @foreach ($severityPresets ?? [] as $preset)
+                                    @php
+                                        $presetFormId = 'preset-form-' . $preset->Severity_ID;
+                                    @endphp
                                     <tr>
-                                        <form method="POST" action="{{ route('admin.severities.update') }}">
-                                            @csrf
-                                            <input type="hidden" name="severity_id" value="{{ $preset->Severity_ID }}">
-                                            <td>
+                                        <td>
+                                            <form id="{{ $presetFormId }}" method="POST" action="{{ route('admin.severities.update') }}" style="margin: 0;">
+                                                @csrf
+                                                <input type="hidden" name="severity_id" value="{{ $preset->Severity_ID }}">
                                                 <input type="text" name="name" value="{{ $preset->Name }}" required style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; width: 130px;">
-                                            </td>
-                                            <td>
-                                                <input type="number" name="rank_order" min="1" max="10" value="{{ $preset->Rank_Order }}" required style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; width: 70px;">
-                                            </td>
-                                            <td>
-                                                <select name="color_theme" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem;">
-                                                    @foreach (['red' => 'Red', 'orange' => 'Orange', 'yellow' => 'Yellow', 'green' => 'Green', 'blue' => 'Blue', 'slate' => 'Gray'] as $val => $label)
-                                                        <option value="{{ $val }}" {{ ($preset->Color_Theme ?? 'yellow') === $val ? 'selected' : '' }}>{{ $label }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </td>
-                                            <td style="text-align: center;">
-                                                <button type="submit" class="form-submit" style="padding: 6px 12px; font-size: 0.78rem;">Update</button>
-                                            </td>
-                                        </form>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <input type="number" form="{{ $presetFormId }}" name="rank_order" min="1" max="10" value="{{ $preset->Rank_Order }}" required style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; width: 70px;">
+                                        </td>
+                                        <td>
+                                            <select form="{{ $presetFormId }}" name="color_theme" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem;">
+                                                @foreach (['red' => 'Red', 'orange' => 'Orange', 'yellow' => 'Yellow', 'green' => 'Green', 'blue' => 'Blue', 'slate' => 'Gray'] as $val => $label)
+                                                    <option value="{{ $val }}" {{ ($preset->Color_Theme ?? 'yellow') === $val ? 'selected' : '' }}>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td style="text-align: center;">
+                                            <button type="submit" form="{{ $presetFormId }}" class="form-submit" style="padding: 6px 12px; font-size: 0.78rem;">Update</button>
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
