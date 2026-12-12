@@ -344,7 +344,7 @@
 
     @if (! ($isBhw ?? false))
         <!-- CASES TAB (SUPER ADMIN & STAFF ONLY) -->
-        <section class="tab-panel {{ ($activeTab ?? 'overview') === 'cases' ? 'active' : '' }}" data-tab-panel="cases">
+ <section class="tab-panel {{ ($activeTab ?? 'overview') === 'cases' ? 'active' : '' }}" data-tab-panel="cases">
             <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
             <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
             <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
@@ -352,7 +352,7 @@
             <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
             <script src="{{ asset('js/barangay-map-data.js') }}"></script>
 
-            <article class="card" style="margin-bottom: 20px;">
+            <article class="card" style="width: 100%; margin-bottom: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                     <div>
                         <h2 style="margin: 0;">Geographic Incident Distribution</h2>
@@ -368,8 +368,8 @@
                 <div id="cases-incident-map" style="width: 100%; height: 360px; border-radius: 12px; border: 1px solid #d5d8de; z-index: 0;"></div>
             </article>
 
-            <section class="panels" id="cases">
-                <article class="card">
+            <section class="panels" id="cases" style="display: grid; grid-template-columns: 1fr; width: 100%; gap: 20px;">
+                <article class="card" style="width: 100%; max-width: 100%; overflow: hidden;">
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
                         <div>
                             <h2 style="margin: 0;">Case Monitoring</h2>
@@ -383,6 +383,31 @@
                     @if ($errors->has('incident'))
                         <p class="badge alert" style="margin-bottom: 14px;">{{ $errors->first('incident') }}</p>
                     @endif
+
+                    @php
+                        $presetList = $severityPresets ?? collect([
+                            (object) ['Name' => 'Critical', 'Rank_Order' => 4, 'Color_Theme' => 'red'],
+                            (object) ['Name' => 'High',     'Rank_Order' => 3, 'Color_Theme' => 'orange'],
+                            (object) ['Name' => 'Medium',   'Rank_Order' => 2, 'Color_Theme' => 'yellow'],
+                            (object) ['Name' => 'Low',      'Rank_Order' => 1, 'Color_Theme' => 'green'],
+                        ]);
+
+                        $rankLookup = [];
+                        $themeLookup = [];
+                        foreach ($presetList as $p) {
+                            $rankLookup[strtolower($p->Name)] = (int) $p->Rank_Order;
+                            $themeLookup[strtolower($p->Name)] = $p->Color_Theme ?? 'yellow';
+                        }
+
+                        $themeCssMap = [
+                            'red'    => 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;',
+                            'orange' => 'background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa;',
+                            'yellow' => 'background: #fefce8; color: #a16207; border: 1px solid #fef08a;',
+                            'green'  => 'background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;',
+                            'blue'   => 'background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;',
+                            'slate'  => 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;',
+                        ];
+                    @endphp
 
                     <!-- Pre-Defined Incident Filter & Severity Ranking Toolbar -->
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
@@ -401,10 +426,9 @@
                                 Severity:
                                 <select id="caseSeverityFilter" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 0.82rem; background: #ffffff;">
                                     <option value="all">All Severities</option>
-                                    <option value="critical">Critical</option>
-                                    <option value="high">High</option>
-                                    <option value="medium">Medium</option>
-                                    <option value="low">Low</option>
+                                    @foreach ($presetList as $preset)
+                                        <option value="{{ strtolower($preset->Name) }}">{{ $preset->Name }}</option>
+                                    @endforeach
                                 </select>
                             </label>
 
@@ -421,18 +445,18 @@
                         </div>
                     </div>
 
-                    <div class="table-wrap" style="overflow-x: auto;">
-                        <table class="table">
+                    <div class="table-wrap" style="width: 100%; overflow-x: auto;">
+                        <table class="table" style="width: 100%; border-collapse: collapse; font-size: 0.84rem;">
                             <thead>
                                 <tr>
-                                    <th>Case ID</th>
-                                    <th>Type</th>
-                                    <th>Reporter</th>
+                                    <th style="width: 72px; white-space: nowrap;">Case ID</th>
+                                    <th style="width: 140px;">Type</th>
+                                    <th style="width: 165px;">Reporter</th>
                                     <th>Complaint Details</th>
-                                    <th>Reported (Time Ago)</th>
-                                    <th>Severity</th>
-                                    <th>Status</th>
-                                    <th style="text-align: center;">Action</th>
+                                    <th style="width: 140px; white-space: nowrap;">Reported (Time Ago)</th>
+                                    <th style="width: 125px; white-space: nowrap;">Severity</th>
+                                    <th style="width: 105px; white-space: nowrap;">Status</th>
+                                    <th style="width: 145px; text-align: center; white-space: nowrap;">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="caseMonitoringBody">
@@ -444,26 +468,22 @@
                                         $formattedDate = $parsedDate ? $parsedDate->format('M d, Y h:i A') : 'N/A';
 
                                         $severity = $case->Severity ?? 'Medium';
-                                        $severityRankMap = ['Critical' => 4, 'High' => 3, 'Medium' => 2, 'Low' => 1];
-                                        $severityRank = $severityRankMap[$severity] ?? 2;
-
-                                        $severityStyles = [
-                                            'Critical' => 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;',
-                                            'High'     => 'background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa;',
-                                            'Medium'   => 'background: #fefce8; color: #a16207; border: 1px solid #fef08a;',
-                                            'Low'      => 'background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;',
-                                        ];
-                                        $sevBadgeStyle = $severityStyles[$severity] ?? $severityStyles['Medium'];
+                                        $sevKey = strtolower($severity);
+                                        $severityRank = $rankLookup[$sevKey] ?? 2;
+                                        $themeName = $themeLookup[$sevKey] ?? 'yellow';
+                                        $sevBadgeStyle = $themeCssMap[$themeName] ?? $themeCssMap['yellow'];
                                         $caseCategory = $case->Category ?? 'Uncategorized';
                                     @endphp
                                     <tr class="case-row"
                                         data-category="{{ strtolower($caseCategory) }}"
-                                        data-severity="{{ strtolower($severity) }}"
+                                        data-severity="{{ $sevKey }}"
                                         data-severity-rank="{{ $severityRank }}">
-                                        <td><strong>#{{ $case->Incident_ID }}</strong></td>
+                                        <td style="white-space: nowrap;"><strong>#{{ $case->Incident_ID }}</strong></td>
                                         <td>{{ $caseCategory }}</td>
                                         <td>{{ $case->Reporter_Name ?? 'Unknown' }}</td>
-                                        <td>{{ Str::limit($case->Description ?? ($case->complaint_details ?? 'No description provided'), 80) }}</td>
+                                        <td style="max-width: 280px; word-break: break-word;">
+                                            {{ Str::limit($case->Description ?? ($case->complaint_details ?? 'No description provided'), 80) }}
+                                        </td>
                                         <td style="white-space: nowrap;">
                                             <div style="font-weight: 600; color: #0f172a;">{{ $timeAgo }}</div>
                                             <div style="font-size: 0.74rem; color: #64748b;">{{ $formattedDate }}</div>
@@ -474,8 +494,10 @@
                                                     @csrf
                                                     <input type="hidden" name="incident_id" value="{{ $case->Incident_ID }}">
                                                     <select name="severity" onchange="this.form.submit()" aria-label="Change case severity" style="padding: 4px 8px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; cursor: pointer; {{ $sevBadgeStyle }}">
-                                                        @foreach (['Low', 'Medium', 'High', 'Critical'] as $level)
-                                                            <option value="{{ $level }}" {{ $severity === $level ? 'selected' : '' }}>{{ $level }}</option>
+                                                        @foreach ($presetList as $preset)
+                                                            <option value="{{ $preset->Name }}" {{ strcasecmp($severity, $preset->Name) === 0 ? 'selected' : '' }}>
+                                                                {{ $preset->Name }}
+                                                            </option>
                                                         @endforeach
                                                     </select>
                                                 </form>
@@ -485,16 +507,16 @@
                                                 </span>
                                             @endif
                                         </td>
-                                        <td>
+                                        <td style="white-space: nowrap;">
                                             <span class="badge {{ $badgeMap[$case->Resolution_Status ?? $case->status ?? 'Pending'] ?? 'warn' }}">
                                                 {{ $case->Resolution_Status ?? $case->status ?? 'Pending' }}
                                             </span>
                                         </td>
                                         <td style="text-align: center; white-space: nowrap;">
-                                            <a href="{{ route('admin.incidents.review', $case->Incident_ID) }}" class="button primary" style="display: inline-block; padding: 6px 14px; text-decoration: none; border-radius: 6px; font-size: 0.8rem; font-weight: 600;">
+                                            <a href="{{ route('admin.incidents.review', $case->Incident_ID) }}" class="button primary" style="display: inline-block; padding: 6px 12px; text-decoration: none; border-radius: 6px; font-size: 0.78rem; font-weight: 600;">
                                                 Review
                                             </a>
-                                            <a href="{{ route('admin.incidents.print', $case->Incident_ID) }}" target="_blank" rel="noopener" class="button secondary" style="display: inline-block; padding: 6px 14px; text-decoration: none; border-radius: 6px; font-size: 0.8rem; font-weight: 600; margin-left: 4px;">
+                                            <a href="{{ route('admin.incidents.print', $case->Incident_ID) }}" target="_blank" rel="noopener" class="button secondary" style="display: inline-block; padding: 6px 12px; text-decoration: none; border-radius: 6px; font-size: 0.78rem; font-weight: 600; margin-left: 4px;">
                                                 Print
                                             </a>
                                         </td>
@@ -513,7 +535,6 @@
                         </table>
                     </div>
                 </article>
-
             </section>
 
             <script>
