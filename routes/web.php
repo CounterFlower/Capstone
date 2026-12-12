@@ -92,16 +92,3 @@ Route::post('/admin/incidents/update-severity', [IncidentBlotterController::clas
     Route::post('/admin/incident-types/default-severity', [IncidentBlotterController::class, 'updateCategoryDefaultSeverity'])
         ->name('admin.incident-types.severity');
 
-
-
-Route::get('/debug-last-error', function () {
-    if (! session('is_admin')) {
-        abort(403);
-    }
-    $logFile = storage_path('logs/laravel.log');
-    if (! file_exists($logFile)) {
-        return 'No laravel.log file found.';
-    }
-    $lines = array_slice(file($logFile), -60);
-    return '<pre style="font-size:12px;white-space:pre-wrap;">' . e(implode('', $lines)) . '</pre>';
-});
