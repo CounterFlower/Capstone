@@ -514,15 +514,6 @@
                     </div>
                 </article>
 
-                <article class="card">
-                    <h2>Case Workflow Summary</h2>
-                    <div class="list">
-                        <div class="list-item"><strong>Reported today</strong> {{ $dailyIncidentTotal ?? 0 }} incident {{ \Illuminate\Support\Str::plural('report', $dailyIncidentTotal ?? 0) }} logged on {{ now()->format('M d, Y') }}.</div>
-                        <div class="list-item"><strong>Critical & High today</strong> {{ ($dailySeverityCounts['Critical'] ?? 0) + ($dailySeverityCounts['High'] ?? 0) }} priority cases requiring immediate attention.</div>
-                        <div class="list-item"><strong>Severity Governance</strong> Only the Punong Barangay (Super Admin) can escalate or modify incident severity levels.</div>
-                        <div class="list-item"><strong>Total cases on file</strong> {{ $totalCases ?? count($caseRecords ?? []) }} blotter entries tracked in the system.</div>
-                    </div>
-                </article>
             </section>
 
             <script>
