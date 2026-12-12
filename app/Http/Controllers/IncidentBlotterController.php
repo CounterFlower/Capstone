@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\ResidentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class IncidentBlotterController extends Controller
 {
@@ -27,6 +28,33 @@ class IncidentBlotterController extends Controller
 
         if (in_array($role, ['bhw', 'barangay health worker'], true)) {
             abort(403, 'Access denied: Barangay Health Workers are not authorized to access or modify incident blotter records.');
+        }
+
+        return $currentUser;
+    }
+
+    /**
+     * Verify that the current user is the Punong Barangay (Super Admin).
+     */
+    protected function authorizeSuperAdmin()
+    {
+        if (! session('is_admin')) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $currentUser = DB::table('system_user')
+            ->where('User_ID', session('admin_user_id'))
+            ->first();
+
+        $role = strtolower(trim((string) ($currentUser->Role ?? session('admin_role', ''))));
+        $username = strtolower(trim((string) ($currentUser->Username ?? session('admin_username', ''))));
+
+        $isSuperAdmin = in_array($role, ['super admin', 'superadmin', 'punong barangay', 'captain', 'barangay captain'], true)
+            || $username === 'kap'
+            || (int) session('admin_user_id') === 3;
+
+        if (! $isSuperAdmin) {
+            abort(403, 'Access denied: Only the Punong Barangay (Super Admin) can configure severity levels.');
         }
 
         return $currentUser;
@@ -101,76 +129,6 @@ class IncidentBlotterController extends Controller
         return redirect()->route('admin.dashboard', ['tab' => 'cases'])
             ->with('status', 'Case status updated successfully to ' . $payload['status'] . '.');
     }
-    /**
-     * Allow only the Punong Barangay (Super Admin) to modify incident severity tagging.
-     */
-    public function updateSeverity(Request $request)
-    {
-        if (! session('is_admin')) {
-            return redirect()->route('admin.login');
-        }
-
-        $currentUser = DB::table('system_user')
-            ->where('User_ID', session('admin_user_id'))
-            ->first();
-
-        $role = strtolower(trim((string) ($currentUser->Role ?? session('admin_role', ''))));
-        $username = strtolower(trim((string) ($currentUser->Username ?? session('admin_username', ''))));
-
-        $isSuperAdmin = in_array($role, ['super admin', 'superadmin', 'punong barangay', 'captain', 'barangay captain'], true)
-            || $username === 'kap'
-            || (int) session('admin_user_id') === 3;
-
-        if (! $isSuperAdmin) {
-            abort(403, 'Access denied: Only the Punong Barangay (Super Admin) can modify incident severity levels.');
-        }
-
-        $validated = $request->validate([
-            'incident_id' => ['required', 'integer'],
-            'severity'    => ['required', 'string', 'in:Low,Medium,High,Critical'],
-        ]);
-
-        if (! Schema::hasColumn('incident_blotter', 'Severity')) {
-            return redirect()->route('admin.dashboard', ['tab' => 'cases'])
-                ->withErrors(['incident' => 'Severity column is not yet migrated in the database.']);
-        }
-
-        DB::table('incident_blotter')
-            ->where('Incident_ID', $validated['incident_id'])
-            ->update([
-                'Severity'   => $validated['severity'],
-                'Handled_By' => $currentUser->User_ID ?? session('admin_user_id'),
-            ]);
-
-        return redirect()->route('admin.dashboard', ['tab' => 'cases'])
-            ->with('status', 'Incident #BLT-' . str_pad((string) $validated['incident_id'], 3, '0', STR_PAD_LEFT) . ' severity updated to ' . $validated['severity'] . '.');
-    }
-    /**
-     * Verify that the current user is the Punong Barangay (Super Admin).
-     */
-    protected function authorizeSuperAdmin()
-    {
-        if (! session('is_admin')) {
-            abort(403, 'Unauthorized.');
-        }
-
-        $currentUser = DB::table('system_user')
-            ->where('User_ID', session('admin_user_id'))
-            ->first();
-
-        $role = strtolower(trim((string) ($currentUser->Role ?? session('admin_role', ''))));
-        $username = strtolower(trim((string) ($currentUser->Username ?? session('admin_username', ''))));
-
-        $isSuperAdmin = in_array($role, ['super admin', 'superadmin', 'punong barangay', 'captain', 'barangay captain'], true)
-            || $username === 'kap'
-            || (int) session('admin_user_id') === 3;
-
-        if (! $isSuperAdmin) {
-            abort(403, 'Access denied: Only the Punong Barangay (Super Admin) can configure severity levels.');
-        }
-
-        return $currentUser;
-    }
 
     /**
      * Add a new custom preset severity level (e.g., Minor, Critical, Emergency).
@@ -243,7 +201,6 @@ class IncidentBlotterController extends Controller
                     'updated_at'  => now(),
                 ]);
 
-            // Keep existing blotters and category defaults synced if the preset name was renamed
             if ($existing && $existing->Name !== trim($validated['name'])) {
                 if (Schema::hasColumn('incident_blotter', 'Severity')) {
                     DB::table('incident_blotter')
@@ -266,7 +223,7 @@ class IncidentBlotterController extends Controller
     }
 
     /**
-     * Assign a default preset severity to a pre-defined incident category (e.g., Physical Altercation -> Critical or Minor).
+     * Assign a default preset severity to a pre-defined incident category.
      */
     public function updateCategoryDefaultSeverity(Request $request)
     {
@@ -288,7 +245,6 @@ class IncidentBlotterController extends Controller
                 ->where($pkCol, (int) $validated['category_id'])
                 ->update(['Default_Severity' => $validated['default_severity']]);
 
-            // Optionally update existing open blotters of this category that haven't been manually overridden
             if (Schema::hasColumn('incident_blotter', 'Category_Id') && Schema::hasColumn('incident_blotter', 'Severity')) {
                 DB::table('incident_blotter')
                     ->where('Category_Id', (int) $validated['category_id'])
