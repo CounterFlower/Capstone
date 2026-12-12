@@ -463,8 +463,8 @@
                                 @forelse ($caseRecords as $case)
                                     @php
                                         $rawDate = $case->Date_Reported ?? $case->Date_Filed ?? $case->created_at ?? null;
-                                        $parsedDate = $rawDate ? \Carbon\Carbon::parse($rawDate) : null;
-                                        $timeAgo = $parsedDate ? $parsedDate->diffForHumans() : 'Unknown';
+                                        $parsedDate = $rawDate ? \Carbon\Carbon::parse($rawDate, 'Asia/Manila') : null;
+                                        $timeAgo = $parsedDate ? $parsedDate->diffForHumans(\Carbon\Carbon::now('Asia/Manila')) : 'Unknown';
                                         $formattedDate = $parsedDate ? $parsedDate->format('M d, Y h:i A') : 'N/A';
 
                                         $severity = $case->Severity ?? 'Medium';
