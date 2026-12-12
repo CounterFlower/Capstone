@@ -1515,20 +1515,42 @@
                     </div>
                 </article>
 
-                <!-- Card 2: Map Pre-Defined Incident Types to Preset Severities -->
+<!-- Card 2: Add, Edit & Delete Pre-Defined Incident Types + Severity Mapping -->
                 <article class="card">
                     <div style="margin-bottom: 16px;">
-                        <h2 style="margin: 0;">Pre-Defined Incident Severity Mapping</h2>
-                        <p class="subtext">Set the default severity level for each pre-defined incident category (e.g., set Physical Altercation to Critical or Minor).</p>
+                        <h2 style="margin: 0;">Pre-Defined Incident Types & Severity Mapping</h2>
+                        <p class="subtext">Add, rename, delete, or set the default severity level for pre-defined incident categories.</p>
                     </div>
 
+                    <!-- Add New Pre-Defined Incident Type Form -->
+                    <form class="admin-form" method="POST" action="{{ route('admin.incident-types.store') }}" style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid #e2e8f0;">
+                        @csrf
+                        <span class="form-section-label">Add New Pre-Defined Incident Type</span>
+                        <div class="form-grid">
+                            <label class="form-field">Incident Type Name
+                                <input type="text" name="category" placeholder="e.g. Illegal Parking or Theft" required>
+                            </label>
+                            <label class="form-field">Default Severity
+                                <select name="default_severity" style="padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font: inherit;">
+                                    @foreach ($severityPresets ?? [] as $preset)
+                                        <option value="{{ $preset->Name }}" {{ $preset->Name === 'Medium' ? 'selected' : '' }}>
+                                            {{ $preset->Name }} (Rank {{ $preset->Rank_Order }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        </div>
+                        <button type="submit" class="form-submit" style="margin-top: 12px;">Add Incident Type</button>
+                    </form>
+
+                    <!-- Existing Pre-Defined Incident Types Table (Edit Name / Severity / Delete) -->
                     <div class="table-wrap" style="overflow-x: auto;">
                         <table class="table">
                             <thead>
                                 <tr>
                                     <th>Pre-Defined Incident Type</th>
                                     <th>Assigned Default Severity</th>
-                                    <th style="text-align: center;">Apply</th>
+                                    <th style="text-align: center;">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1536,25 +1558,39 @@
                                     @php
                                         $catId = $cat->Category_Id ?? $cat->Category_ID ?? null;
                                         $assignedSev = $cat->Default_Severity ?? 'Medium';
+                                        $formId = 'update-cat-form-' . $catId;
                                     @endphp
                                     <tr>
-                                        <td><strong>{{ $cat->Category }}</strong></td>
-                                        <form method="POST" action="{{ route('admin.incident-types.severity') }}">
-                                            @csrf
-                                            <input type="hidden" name="category_id" value="{{ $catId }}">
-                                            <td>
-                                                <select name="default_severity" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; font-weight: 600;">
-                                                    @foreach ($severityPresets ?? [] as $preset)
-                                                        <option value="{{ $preset->Name }}" {{ strcasecmp($assignedSev, $preset->Name) === 0 ? 'selected' : '' }}>
-                                                            {{ $preset->Name }} (Rank {{ $preset->Rank_Order }})
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </td>
-                                            <td style="text-align: center;">
-                                                <button type="submit" class="form-submit" style="padding: 6px 12px; font-size: 0.78rem;">Save</button>
-                                            </td>
-                                        </form>
+                                        <td>
+                                            <form id="{{ $formId }}" method="POST" action="{{ route('admin.incident-types.severity') }}" style="margin: 0;">
+                                                @csrf
+                                                <input type="hidden" name="category_id" value="{{ $catId }}">
+                                                <input type="text" name="category" value="{{ $cat->Category }}" required style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.84rem; font-weight: 600; width: 100%; min-width: 170px;">
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <select name="default_severity" form="{{ $formId }}" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; font-weight: 600;">
+                                                @foreach ($severityPresets ?? [] as $preset)
+                                                    <option value="{{ $preset->Name }}" {{ strcasecmp($assignedSev, $preset->Name) === 0 ? 'selected' : '' }}>
+                                                        {{ $preset->Name }} (Rank {{ $preset->Rank_Order }})
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td style="text-align: center; white-space: nowrap;">
+                                            <div style="display: inline-flex; gap: 6px; align-items: center;">
+                                                <button type="submit" form="{{ $formId }}" class="form-submit" style="padding: 6px 12px; font-size: 0.78rem;">
+                                                    Save
+                                                </button>
+                                                <form method="POST" action="{{ route('admin.incident-types.destroy', $catId) }}" onsubmit="return confirm('Delete incident type "{{ addslashes($cat->Category) }}"?');" style="margin: 0;">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" style="padding: 6px 10px; background: #dc2626; color: #ffffff; border: none; border-radius: 6px; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                                        Delete
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </td>
                                     </tr>
                                 @empty
                                     <tr>
