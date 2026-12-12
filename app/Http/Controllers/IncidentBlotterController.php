@@ -153,10 +153,19 @@ class IncidentBlotterController extends Controller
                     created_at TIMESTAMP NULL,
                     updated_at TIMESTAMP NULL
                 )");
+
+                DB::table('incident_severity_presets')->insert([
+                    ['Name' => 'Critical', 'Rank_Order' => 4, 'Color_Theme' => 'red',    'created_at' => now(), 'updated_at' => now()],
+                    ['Name' => 'High',     'Rank_Order' => 3, 'Color_Theme' => 'orange', 'created_at' => now(), 'updated_at' => now()],
+                    ['Name' => 'Medium',   'Rank_Order' => 2, 'Color_Theme' => 'yellow', 'created_at' => now(), 'updated_at' => now()],
+                    ['Name' => 'Low',      'Rank_Order' => 1, 'Color_Theme' => 'green',  'created_at' => now(), 'updated_at' => now()],
+                ]);
             }
 
+            $presetName = trim($validated['name']);
+
             DB::table('incident_severity_presets')->updateOrInsert(
-                ['Name' => trim($validated['name'])],
+                ['Name' => $presetName],
                 [
                     'Rank_Order'  => (int) $validated['rank_order'],
                     'Color_Theme' => $validated['color_theme'],
@@ -166,7 +175,7 @@ class IncidentBlotterController extends Controller
             );
 
             return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
-                ->with('status', 'Preset severity "' . trim($validated['name']) . '" saved (Rank ' . $validated['rank_order'] . ').');
+                ->with('status', 'Preset severity "' . $presetName . '" saved (Rank ' . $validated['rank_order'] . ').');
         } catch (\Throwable $e) {
             return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
                 ->withErrors(['severity_config' => 'Failed to save preset severity: ' . $e->getMessage()]);
@@ -222,78 +231,6 @@ class IncidentBlotterController extends Controller
         }
     }
 
-    /**
-     * Assign a default preset severity to a pre-defined incident category.
-     */
-    public function updateCategoryDefaultSeverity(Request $request)
-    {
-        $this->authorizeSuperAdmin();
-
-        $validated = $request->validate([
-            'category_id'      => ['required', 'integer'],
-            'default_severity' => ['required', 'string', 'max:50'],
-        ]);
-
-        try {
-            if (! Schema::hasColumn('incident_types', 'Default_Severity')) {
-                DB::statement("ALTER TABLE incident_types ADD COLUMN Default_Severity VARCHAR(50) NOT NULL DEFAULT 'Medium'");
-            }
-
-            $pkCol = Schema::hasColumn('incident_types', 'Category_Id') ? 'Category_Id' : 'Category_ID';
-
-            DB::table('incident_types')
-                ->where($pkCol, (int) $validated['category_id'])
-                ->update(['Default_Severity' => $validated['default_severity']]);
-
-            if (Schema::hasColumn('incident_blotter', 'Category_Id') && Schema::hasColumn('incident_blotter', 'Severity')) {
-                DB::table('incident_blotter')
-                    ->where('Category_Id', (int) $validated['category_id'])
-                    ->whereIn('Resolution_Status', ['Pending', 'Active'])
-                    ->update(['Severity' => $validated['default_severity']]);
-            }
-
-            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
-                ->with('status', 'Updated incident type default severity to "' . $validated['default_severity'] . '".');
-        } catch (\Throwable $e) {
-            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
-                ->withErrors(['severity_config' => 'Failed to update incident category severity: ' . $e->getMessage()]);
-        }
-    }
-
-    /**
-     * Allow Super Admin to override the severity of an individual blotter case.
-     */
-    public function updateSeverity(Request $request)
-    {
-        $currentUser = $this->authorizeSuperAdmin();
-
-        $validated = $request->validate([
-            'incident_id' => ['required', 'integer'],
-            'severity'    => ['required', 'string', 'max:50'],
-        ]);
-
-        try {
-            if (! Schema::hasColumn('incident_blotter', 'Severity')) {
-                DB::statement("ALTER TABLE incident_blotter ADD COLUMN Severity VARCHAR(50) NOT NULL DEFAULT 'Medium'");
-            }
-
-            $updateData = ['Severity' => $validated['severity']];
-
-            if (Schema::hasColumn('incident_blotter', 'Handled_By')) {
-                $updateData['Handled_By'] = $currentUser->User_ID ?? session('admin_user_id');
-            }
-
-            DB::table('incident_blotter')
-                ->where('Incident_ID', (int) $validated['incident_id'])
-                ->update($updateData);
-
-            return redirect()->route('admin.dashboard', ['tab' => 'cases'])
-                ->with('status', 'Incident #' . $validated['incident_id'] . ' severity updated to ' . $validated['severity'] . '.');
-        } catch (\Throwable $e) {
-            return redirect()->route('admin.dashboard', ['tab' => 'cases'])
-                ->withErrors(['incident' => 'Could not update severity: ' . $e->getMessage()]);
-        }
-    }
     /**
      * Add a new pre-defined incident category with an assigned default severity.
      */
@@ -411,6 +348,41 @@ class IncidentBlotterController extends Controller
         } catch (\Throwable $e) {
             return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
                 ->withErrors(['severity_config' => 'Failed to delete incident type: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Allow Super Admin to override the severity of an individual blotter case.
+     */
+    public function updateSeverity(Request $request)
+    {
+        $currentUser = $this->authorizeSuperAdmin();
+
+        $validated = $request->validate([
+            'incident_id' => ['required', 'integer'],
+            'severity'    => ['required', 'string', 'max:50'],
+        ]);
+
+        try {
+            if (! Schema::hasColumn('incident_blotter', 'Severity')) {
+                DB::statement("ALTER TABLE incident_blotter ADD COLUMN Severity VARCHAR(50) NOT NULL DEFAULT 'Medium'");
+            }
+
+            $updateData = ['Severity' => $validated['severity']];
+
+            if (Schema::hasColumn('incident_blotter', 'Handled_By')) {
+                $updateData['Handled_By'] = $currentUser->User_ID ?? session('admin_user_id');
+            }
+
+            DB::table('incident_blotter')
+                ->where('Incident_ID', (int) $validated['incident_id'])
+                ->update($updateData);
+
+            return redirect()->route('admin.dashboard', ['tab' => 'cases'])
+                ->with('status', 'Incident #' . $validated['incident_id'] . ' severity updated to ' . $validated['severity'] . '.');
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.dashboard', ['tab' => 'cases'])
+                ->withErrors(['incident' => 'Could not update severity: ' . $e->getMessage()]);
         }
     }
 }
