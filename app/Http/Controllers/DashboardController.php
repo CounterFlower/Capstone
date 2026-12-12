@@ -7,6 +7,7 @@ use App\Services\PrototypeEventService;
 use App\Services\ResidentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
@@ -69,6 +70,42 @@ class DashboardController extends Controller
 
         $dashboardData = $this->residentService->getDashboardData();
 
+        // Compute Daily Incident Report metrics (total filed today + breakdown by severity)
+        $hasSeverityCol = Schema::hasColumn('incident_blotter', 'Severity');
+        $dateCol = Schema::hasColumn('incident_blotter', 'Date_Reported')
+            ? 'Date_Reported'
+            : (Schema::hasColumn('incident_blotter', 'Date_Filed') ? 'Date_Filed' : 'created_at');
+
+        $todayIncidentsQuery = DB::table('incident_blotter')
+            ->whereDate($dateCol, now()->toDateString());
+
+        $dailyIncidentTotal = (clone $todayIncidentsQuery)->count();
+
+        $dailySeverityCounts = [
+            'Critical' => 0,
+            'High'     => 0,
+            'Medium'   => 0,
+            'Low'      => 0,
+        ];
+
+        if ($hasSeverityCol) {
+            $groupedToday = (clone $todayIncidentsQuery)
+                ->select('Severity', DB::raw('COUNT(*) as total'))
+                ->groupBy('Severity')
+                ->pluck('total', 'Severity');
+
+            foreach ($dailySeverityCounts as $level => $count) {
+                $dailySeverityCounts[$level] = (int) ($groupedToday[$level] ?? 0);
+            }
+        } else {
+            $dailySeverityCounts['Medium'] = $dailyIncidentTotal;
+        }
+
+        // Fetch pre-defined incident categories for Case Monitoring filtering
+        $incidentCategories = Schema::hasTable('incident_types')
+            ? DB::table('incident_types')->orderBy('Category', 'asc')->get()
+            : collect();
+
         $events = DB::table('event')
             ->leftJoin('event_rsvp', 'event.Event_ID', '=', 'event_rsvp.Event_ID')
             ->select([
@@ -108,6 +145,9 @@ class DashboardController extends Controller
 
         return view('admin.dashboard', array_merge($dashboardData, [
             'caseRecords'         => $isBhw ? collect() : $this->residentService->getIncidentCases(),
+            'dailyIncidentTotal'  => $dailyIncidentTotal,
+            'dailySeverityCounts' => $dailySeverityCounts,
+            'incidentCategories'  => $incidentCategories,
             'events'              => $events,
             'eventsList'          => $events,
             'eventRegistrations'  => $this->residentRepository->getEventRegistrations($selectedEventFilter),
