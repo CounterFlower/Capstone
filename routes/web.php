@@ -83,12 +83,20 @@ Route::post('/admin/incidents/update-severity', [IncidentBlotterController::clas
 Route::post('/admin/incidents/update-severity', [IncidentBlotterController::class, 'updateSeverity'])
         ->name('admin.incidents.severity');
 
-    Route::post('/admin/severities/store', [IncidentBlotterController::class, 'storeSeverityPreset'])
+Route::post('/admin/severities/store', [IncidentBlotterController::class, 'storeSeverityPreset'])
         ->name('admin.severities.store');
 
-    Route::post('/admin/severities/update', [IncidentBlotterController::class, 'updateSeverityPreset'])
+Route::post('/admin/severities/update', [IncidentBlotterController::class, 'updateSeverityPreset'])
         ->name('admin.severities.update');
 
-    Route::post('/admin/incident-types/default-severity', [IncidentBlotterController::class, 'updateCategoryDefaultSeverity'])
+Route::post('/admin/incident-types/default-severity', [IncidentBlotterController::class, 'updateCategoryDefaultSeverity'])
         ->name('admin.incident-types.severity');
 
+Route::post('/admin/incident-types/store', [IncidentBlotterController::class, 'storeIncidentCategory'])
+        ->name('admin.incident-types.store');
+
+Route::post('/admin/incident-types/default-severity', [IncidentBlotterController::class, 'updateCategoryDefaultSeverity'])
+        ->name('admin.incident-types.severity');
+
+Route::delete('/admin/incident-types/{category_id}', [IncidentBlotterController::class, 'destroyIncidentCategory'])
+        ->name('admin.incident-types.destroy');
