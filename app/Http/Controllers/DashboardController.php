@@ -70,6 +70,21 @@ class DashboardController extends Controller
 
         $dashboardData = $this->residentService->getDashboardData();
 
+        // Load Super Admin severity presets (ordered from highest rank to lowest)
+        if (Schema::hasTable('incident_severity_presets')) {
+            $severityPresets = DB::table('incident_severity_presets')
+                ->orderBy('Rank_Order', 'desc')
+                ->orderBy('Name', 'asc')
+                ->get();
+        } else {
+            $severityPresets = collect([
+                (object) ['Severity_ID' => 1, 'Name' => 'Critical', 'Rank_Order' => 4, 'Color_Theme' => 'red'],
+                (object) ['Severity_ID' => 2, 'Name' => 'High',     'Rank_Order' => 3, 'Color_Theme' => 'orange'],
+                (object) ['Severity_ID' => 3, 'Name' => 'Medium',   'Rank_Order' => 2, 'Color_Theme' => 'yellow'],
+                (object) ['Severity_ID' => 4, 'Name' => 'Low',      'Rank_Order' => 1, 'Color_Theme' => 'green'],
+            ]);
+        }
+
         // Compute Daily Incident Report metrics (total filed today + breakdown by severity)
         $hasSeverityCol = Schema::hasColumn('incident_blotter', 'Severity');
         $dateCol = Schema::hasColumn('incident_blotter', 'Date_Reported')
@@ -88,6 +103,13 @@ class DashboardController extends Controller
             'Low'      => 0,
         ];
 
+        // Include any custom preset severities in daily counts as well
+        foreach ($severityPresets as $preset) {
+            if (! array_key_exists($preset->Name, $dailySeverityCounts)) {
+                $dailySeverityCounts[$preset->Name] = 0;
+            }
+        }
+
         if ($hasSeverityCol) {
             $groupedToday = (clone $todayIncidentsQuery)
                 ->select('Severity', DB::raw('COUNT(*) as total'))
@@ -101,7 +123,7 @@ class DashboardController extends Controller
             $dailySeverityCounts['Medium'] = $dailyIncidentTotal;
         }
 
-        // Fetch pre-defined incident categories for Case Monitoring filtering
+        // Fetch pre-defined incident categories for Case Monitoring filtering & Super Admin mapping
         $incidentCategories = Schema::hasTable('incident_types')
             ? DB::table('incident_types')->orderBy('Category', 'asc')->get()
             : collect();
@@ -148,6 +170,7 @@ class DashboardController extends Controller
             'dailyIncidentTotal'  => $dailyIncidentTotal,
             'dailySeverityCounts' => $dailySeverityCounts,
             'incidentCategories'  => $incidentCategories,
+            'severityPresets'     => $severityPresets,
             'events'              => $events,
             'eventsList'          => $events,
             'eventRegistrations'  => $this->residentRepository->getEventRegistrations($selectedEventFilter),
