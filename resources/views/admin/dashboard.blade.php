@@ -89,11 +89,11 @@
             </article>
         </section>
 
-        <!-- Daily Incident Report Summary (Panel Revision: Reported Today + Breakdown by Severity) -->
+    <!-- Daily Incident Report Summary (Dynamic Breakdown by Active Severity Presets) -->
         <article class="card" style="margin-bottom: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
                 <div>
-                    <h2 style="margin: 0 0 4px 0;">Daily Incident Report ({{ now()->format('F d, Y') }})</h2>
+                    <h2 style="margin: 0 0 4px 0;">Daily Incident Report ({{ now()->setTimezone('Asia/Manila')->format('F d, Y') }})</h2>
                     <p class="subtext" style="margin: 0;">Live summary of blotter reports submitted today categorized by severity level.</p>
                 </div>
                 <div style="display: inline-flex; align-items: center; gap: 10px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 8px 16px; border-radius: 10px;">
@@ -102,30 +102,36 @@
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
-                <div style="padding: 14px 16px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca;">
-                    <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: #991b1b; letter-spacing: 0.04em;">Critical Severity</div>
-                    <div style="font-size: 1.7rem; font-weight: 800; color: #b91c1c; margin: 4px 0;">{{ $dailySeverityCounts['Critical'] ?? 0 }}</div>
-                    <div style="font-size: 0.75rem; color: #7f1d1d;">Immediate danger / emergency</div>
-                </div>
+            @php
+                $cardThemes = [
+                    'red'    => ['bg' => '#fef2f2', 'border' => '#fecaca', 'title' => '#991b1b', 'num' => '#b91c1c', 'sub' => '#7f1d1d'],
+                    'orange' => ['bg' => '#fff7ed', 'border' => '#fed7aa', 'title' => '#9a3412', 'num' => '#c2410c', 'sub' => '#7c2d12'],
+                    'yellow' => ['bg' => '#fefce8', 'border' => '#fef08a', 'title' => '#854d0e', 'num' => '#a16207', 'sub' => '#713f12'],
+                    'green'  => ['bg' => '#f0fdf4', 'border' => '#bbf7d0', 'title' => '#166534', 'num' => '#15803d', 'sub' => '#14532d'],
+                    'blue'   => ['bg' => '#eff6ff', 'border' => '#bfdbfe', 'title' => '#1e40af', 'num' => '#1d4ed8', 'sub' => '#1e3a8a'],
+                    'slate'  => ['bg' => '#f8fafc', 'border' => '#cbd5e1', 'title' => '#334155', 'num' => '#0f172a', 'sub' => '#475569'],
+                ];
+            @endphp
 
-                <div style="padding: 14px 16px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa;">
-                    <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: #9a3412; letter-spacing: 0.04em;">High Severity</div>
-                    <div style="font-size: 1.7rem; font-weight: 800; color: #c2410c; margin: 4px 0;">{{ $dailySeverityCounts['High'] ?? 0 }}</div>
-                    <div style="font-size: 0.75rem; color: #7c2d12;">Urgent barangay intervention</div>
-                </div>
-
-                <div style="padding: 14px 16px; border-radius: 10px; background: #fefce8; border: 1px solid #fef08a;">
-                    <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: #854d0e; letter-spacing: 0.04em;">Medium Severity</div>
-                    <div style="font-size: 1.7rem; font-weight: 800; color: #a16207; margin: 4px 0;">{{ $dailySeverityCounts['Medium'] ?? 0 }}</div>
-                    <div style="font-size: 0.75rem; color: #713f12;">Standard mediation / blotter</div>
-                </div>
-
-                <div style="padding: 14px 16px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0;">
-                    <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: #166534; letter-spacing: 0.04em;">Low Severity</div>
-                    <div style="font-size: 1.7rem; font-weight: 800; color: #15803d; margin: 4px 0;">{{ $dailySeverityCounts['Low'] ?? 0 }}</div>
-                    <div style="font-size: 0.75rem; color: #14532d;">Minor nuisance / advisory</div>
-                </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px;">
+                @foreach ($severityPresets ?? [] as $preset)
+                    @php
+                        $themeKey = $preset->Color_Theme ?? 'yellow';
+                        $palette = $cardThemes[$themeKey] ?? $cardThemes['yellow'];
+                        $countVal = $dailySeverityCounts[$preset->Name] ?? 0;
+                    @endphp
+                    <div style="padding: 14px 16px; border-radius: 10px; background: {{ $palette['bg'] }}; border: 1px solid {{ $palette['border'] }};">
+                        <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: {{ $palette['title'] }}; letter-spacing: 0.04em;">
+                            {{ $preset->Name }}
+                        </div>
+                        <div style="font-size: 1.7rem; font-weight: 800; color: {{ $palette['num'] }}; margin: 4px 0;">
+                            {{ $countVal }}
+                        </div>
+                        <div style="font-size: 0.75rem; color: {{ $palette['sub'] }};">
+                            Priority Rank {{ $preset->Rank_Order }}
+                        </div>
+                    </div>
+                @endforeach
             </div>
         </article>
 
