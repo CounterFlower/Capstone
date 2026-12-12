@@ -294,4 +294,123 @@ class IncidentBlotterController extends Controller
                 ->withErrors(['incident' => 'Could not update severity: ' . $e->getMessage()]);
         }
     }
+    /**
+     * Add a new pre-defined incident category with an assigned default severity.
+     */
+    public function storeIncidentCategory(Request $request)
+    {
+        $this->authorizeSuperAdmin();
+
+        $validated = $request->validate([
+            'category'         => ['required', 'string', 'max:100'],
+            'default_severity' => ['required', 'string', 'max:50'],
+        ]);
+
+        try {
+            if (! Schema::hasTable('incident_types')) {
+                return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                    ->withErrors(['severity_config' => 'The incident_types table does not exist.']);
+            }
+
+            if (! Schema::hasColumn('incident_types', 'Default_Severity')) {
+                DB::statement("ALTER TABLE incident_types ADD COLUMN Default_Severity VARCHAR(50) NOT NULL DEFAULT 'Medium'");
+            }
+
+            $categoryName = trim($validated['category']);
+
+            $exists = DB::table('incident_types')
+                ->whereRaw('LOWER(Category) = ?', [strtolower($categoryName)])
+                ->exists();
+
+            if ($exists) {
+                return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                    ->withErrors(['severity_config' => 'Incident type "' . $categoryName . '" already exists.']);
+            }
+
+            DB::table('incident_types')->insert([
+                'Category'         => $categoryName,
+                'Default_Severity' => $validated['default_severity'],
+            ]);
+
+            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                ->with('status', 'Added pre-defined incident type "' . $categoryName . '" (' . $validated['default_severity'] . ').');
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                ->withErrors(['severity_config' => 'Failed to add incident type: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Edit a pre-defined incident category's name and default preset severity.
+     */
+    public function updateCategoryDefaultSeverity(Request $request)
+    {
+        $this->authorizeSuperAdmin();
+
+        $validated = $request->validate([
+            'category_id'      => ['required', 'integer'],
+            'category'         => ['required', 'string', 'max:100'],
+            'default_severity' => ['required', 'string', 'max:50'],
+        ]);
+
+        try {
+            if (! Schema::hasColumn('incident_types', 'Default_Severity')) {
+                DB::statement("ALTER TABLE incident_types ADD COLUMN Default_Severity VARCHAR(50) NOT NULL DEFAULT 'Medium'");
+            }
+
+            $pkCol = Schema::hasColumn('incident_types', 'Category_Id') ? 'Category_Id' : 'Category_ID';
+            $categoryName = trim($validated['category']);
+
+            DB::table('incident_types')
+                ->where($pkCol, (int) $validated['category_id'])
+                ->update([
+                    'Category'         => $categoryName,
+                    'Default_Severity' => $validated['default_severity'],
+                ]);
+
+            if (Schema::hasColumn('incident_blotter', 'Category_Id') && Schema::hasColumn('incident_blotter', 'Severity')) {
+                DB::table('incident_blotter')
+                    ->where('Category_Id', (int) $validated['category_id'])
+                    ->whereIn('Resolution_Status', ['Pending', 'Active'])
+                    ->update(['Severity' => $validated['default_severity']]);
+            }
+
+            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                ->with('status', 'Updated "' . $categoryName . '" (Default Severity: ' . $validated['default_severity'] . ').');
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                ->withErrors(['severity_config' => 'Failed to update incident category: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Delete a pre-defined incident category if it is not referenced by existing blotter cases.
+     */
+    public function destroyIncidentCategory(int $category_id)
+    {
+        $this->authorizeSuperAdmin();
+
+        try {
+            $inUseCount = Schema::hasColumn('incident_blotter', 'Category_Id')
+                ? DB::table('incident_blotter')->where('Category_Id', $category_id)->count()
+                : 0;
+
+            if ($inUseCount > 0) {
+                return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                    ->withErrors(['severity_config' => "Cannot delete this incident type because it is currently used by {$inUseCount} blotter record(s)."]);
+            }
+
+            $pkCol = Schema::hasColumn('incident_types', 'Category_Id') ? 'Category_Id' : 'Category_ID';
+
+            DB::table('incident_types')
+                ->where($pkCol, $category_id)
+                ->delete();
+
+            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                ->with('status', 'Pre-defined incident type deleted.');
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.dashboard', ['tab' => 'accounts'])
+                ->withErrors(['severity_config' => 'Failed to delete incident type: ' . $e->getMessage()]);
+        }
+    }
 }
