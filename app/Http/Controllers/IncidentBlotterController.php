@@ -101,4 +101,48 @@ class IncidentBlotterController extends Controller
         return redirect()->route('admin.dashboard', ['tab' => 'cases'])
             ->with('status', 'Case status updated successfully to ' . $payload['status'] . '.');
     }
+    /**
+     * Allow only the Punong Barangay (Super Admin) to modify incident severity tagging.
+     */
+    public function updateSeverity(Request $request)
+    {
+        if (! session('is_admin')) {
+            return redirect()->route('admin.login');
+        }
+
+        $currentUser = DB::table('system_user')
+            ->where('User_ID', session('admin_user_id'))
+            ->first();
+
+        $role = strtolower(trim((string) ($currentUser->Role ?? session('admin_role', ''))));
+        $username = strtolower(trim((string) ($currentUser->Username ?? session('admin_username', ''))));
+
+        $isSuperAdmin = in_array($role, ['super admin', 'superadmin', 'punong barangay', 'captain', 'barangay captain'], true)
+            || $username === 'kap'
+            || (int) session('admin_user_id') === 3;
+
+        if (! $isSuperAdmin) {
+            abort(403, 'Access denied: Only the Punong Barangay (Super Admin) can modify incident severity levels.');
+        }
+
+        $validated = $request->validate([
+            'incident_id' => ['required', 'integer'],
+            'severity'    => ['required', 'string', 'in:Low,Medium,High,Critical'],
+        ]);
+
+        if (! Schema::hasColumn('incident_blotter', 'Severity')) {
+            return redirect()->route('admin.dashboard', ['tab' => 'cases'])
+                ->withErrors(['incident' => 'Severity column is not yet migrated in the database.']);
+        }
+
+        DB::table('incident_blotter')
+            ->where('Incident_ID', $validated['incident_id'])
+            ->update([
+                'Severity'   => $validated['severity'],
+                'Handled_By' => $currentUser->User_ID ?? session('admin_user_id'),
+            ]);
+
+        return redirect()->route('admin.dashboard', ['tab' => 'cases'])
+            ->with('status', 'Incident #BLT-' . str_pad((string) $validated['incident_id'], 3, '0', STR_PAD_LEFT) . ' severity updated to ' . $validated['severity'] . '.');
+    }
 }
