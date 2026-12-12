@@ -80,3 +80,14 @@ Route::get('/admin/events/{event_id}/print', [EventController::class, 'printAtte
         ->name('admin.events.print');
 Route::post('/admin/incidents/update-severity', [IncidentBlotterController::class, 'updateSeverity'])
         ->name('admin.incidents.severity');
+Route::post('/admin/incidents/update-severity', [IncidentBlotterController::class, 'updateSeverity'])
+        ->name('admin.incidents.severity');
+
+    Route::post('/admin/severities/store', [IncidentBlotterController::class, 'storeSeverityPreset'])
+        ->name('admin.severities.store');
+
+    Route::post('/admin/severities/update', [IncidentBlotterController::class, 'updateSeverityPreset'])
+        ->name('admin.severities.update');
+
+    Route::post('/admin/incident-types/default-severity', [IncidentBlotterController::class, 'updateCategoryDefaultSeverity'])
+        ->name('admin.incident-types.severity');
