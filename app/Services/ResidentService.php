@@ -20,16 +20,13 @@ class ResidentService
         $events = $this->prototypeEventService->events();
         $registrations = $this->prototypeEventService->readRegistrations();
 
-
-// 1. Document Requests Calculations
-
+        // 1. Document Requests Calculations
         $totalDocRequests = DB::table('document_request')->count();
         $releasedDocRequests = DB::table('document_request')
             ->whereRaw('LOWER(TRIM(Status)) = ?', ['released'])
             ->count();
         $docRate = $totalDocRequests > 0 ? round(($releasedDocRequests / $totalDocRequests) * 100, 1) : 0;
 
-        // Determine the best date column for document_request
         $docDateCol = 'Date_Requested';
         if (! Schema::hasColumn('document_request', 'Date_Requested')) {
             $docDateCol = Schema::hasColumn('document_request', 'created_at') ? 'created_at' : 'Request_Date';
@@ -39,7 +36,7 @@ class ResidentService
             ->select([
                 DB::raw("DATE({$docDateCol}) as req_date"),
                 DB::raw('COUNT(*) as total_count'),
-                DB::raw("SUM(CASE WHEN LOWER(TRIM(Status)) = 'released' THEN 1 ELSE 0 END) as released_count")
+                DB::raw("SUM(CASE WHEN LOWER(TRIM(Status)) = 'released' THEN 1 ELSE 0 END) as released_count"),
             ])
             ->whereNotNull($docDateCol)
             ->groupBy(DB::raw("DATE({$docDateCol})"))
@@ -65,9 +62,7 @@ class ResidentService
             $docChartRates = [$docRate, $docRate, $docRate];
         }
 
-
-// 2. Incident Cases Calculations
-
+        // 2. Incident Cases Calculations
         $caseTable = Schema::hasTable('incident_blotter') ? 'incident_blotter' : 'cases';
         $totalCases = DB::table($caseTable)->count();
         $resolvedCases = DB::table($caseTable)
@@ -78,7 +73,6 @@ class ResidentService
             ->count();
         $caseRate = $totalCases > 0 ? round(($resolvedCases / $totalCases) * 100, 1) : 0;
 
-
         $caseDateCol = 'Date_Reported';
         if (! Schema::hasColumn($caseTable, 'Date_Reported')) {
             $caseDateCol = Schema::hasColumn($caseTable, 'Date_Filed') ? 'Date_Filed' : 'created_at';
@@ -88,7 +82,7 @@ class ResidentService
             ->select([
                 DB::raw("DATE({$caseDateCol}) as case_date"),
                 DB::raw('COUNT(*) as total_count'),
-                DB::raw("SUM(CASE WHEN LOWER(TRIM(Resolution_Status)) IN ('resolved', 'settled', 'closed') THEN 1 ELSE 0 END) as settled_count")
+                DB::raw("SUM(CASE WHEN LOWER(TRIM(Resolution_Status)) IN ('resolved', 'settled', 'closed') THEN 1 ELSE 0 END) as settled_count"),
             ])
             ->whereNotNull($caseDateCol)
             ->groupBy(DB::raw("DATE({$caseDateCol})"))
@@ -178,7 +172,33 @@ class ResidentService
 
     public function getIncidentCases(): \Illuminate\Support\Collection
     {
-        return $this->residentRepository->getIncidentCases();
+        $hasSeverity = Schema::hasColumn('incident_blotter', 'Severity');
+
+        return DB::table('incident_blotter')
+            ->leftJoin('incident_types', 'incident_blotter.Category_Id', '=', 'incident_types.Category_Id')
+            ->leftJoin('resident as complainant', 'incident_blotter.Complainant_Id', '=', 'complainant.Resident_ID')
+            ->leftJoin('guest', 'incident_blotter.Guest_Id', '=', 'guest.Guest_Id')
+            ->select([
+                'incident_blotter.Incident_ID',
+                'incident_blotter.Category_Id',
+                'incident_blotter.Description',
+                'incident_blotter.Date_Reported',
+                'incident_blotter.Date_Filed',
+                'incident_blotter.Resolution_Status',
+                'incident_blotter.Latitude',
+                'incident_blotter.Longitude',
+                $hasSeverity
+                    ? 'incident_blotter.Severity'
+                    : DB::raw("'Medium' as Severity"),
+                'incident_types.Category',
+                DB::raw("COALESCE(
+                    NULLIF(TRIM(CONCAT(COALESCE(complainant.First_Name, ''), ' ', COALESCE(complainant.Middle_Name, ''), ' ', COALESCE(complainant.Last_Name, ''))), ''),
+                    NULLIF(TRIM(CONCAT(COALESCE(guest.First_Name, ''), ' ', COALESCE(guest.Middle_Name, ''), ' ', COALESCE(guest.Last_Name, ''))), ''),
+                    'Anonymous / Unknown'
+                ) as Reporter_Name"),
+            ])
+            ->orderByDesc('incident_blotter.Incident_ID')
+            ->get();
     }
 
     public function reviewIncident(int $incidentId, string $resolutionStatus, int $handledBy): bool
@@ -257,7 +277,19 @@ class ResidentService
         $latitude = $payload['Latitude'] ?? $payload['latitude'] ?? null;
         $longitude = $payload['Longitude'] ?? $payload['longitude'] ?? null;
 
-        DB::table('incident_blotter')->insert([
+        $defaultSeverity = 'Medium';
+        if (Schema::hasTable('incident_types') && Schema::hasColumn('incident_types', 'Default_Severity')) {
+            $pkCol = Schema::hasColumn('incident_types', 'Category_Id') ? 'Category_Id' : 'Category_ID';
+            $configuredSeverity = DB::table('incident_types')
+                ->where($pkCol, $payload['category_id'])
+                ->value('Default_Severity');
+
+            if (! empty($configuredSeverity)) {
+                $defaultSeverity = $configuredSeverity;
+            }
+        }
+
+        $insertData = [
             'Complainant_Id'    => $complainantResidentId,
             'Respondent_Id'     => $respondentResidentId,
             'Guest_Id'          => $guestId,
@@ -270,7 +302,13 @@ class ResidentService
             'Latitude'          => $latitude !== null ? (float) $latitude : null,
             'Longitude'         => $longitude !== null ? (float) $longitude : null,
             'Handled_By'        => null,
-        ]);
+        ];
+
+        if (Schema::hasColumn('incident_blotter', 'Severity')) {
+            $insertData['Severity'] = $defaultSeverity;
+        }
+
+        DB::table('incident_blotter')->insert($insertData);
     }
 
     public function submitDocumentRequest(array $payload): object
@@ -281,7 +319,6 @@ class ResidentService
             throw new RuntimeException('No resident record matched the details you entered. Please check your name, birthday, contact number, or address.');
         }
 
-        // Block Barangay Clearance requests ONLY if the resident is a respondent in an Escalated blotter case
         if (strcasecmp(trim((string) ($payload['document_type'] ?? '')), 'Barangay Clearance') === 0) {
             if ($this->hasEscalatedBlotterCase((int) $resident->Resident_ID)) {
                 throw new RuntimeException(
@@ -316,9 +353,8 @@ class ResidentService
             ->exists();
     }
 
-   public function getPendingDocumentRequests()
+    public function getPendingDocumentRequests()
     {
-        // 1. Detect Address / Purok column
         $addressExpr = 'NULL';
         if (Schema::hasColumn('resident', 'Address')) {
             $addressExpr = 'resident.Address';
@@ -330,7 +366,6 @@ class ResidentService
             $addressExpr = "CONCAT('Zone ', resident.Zone, ', Bagumbayan, Daraga, Albay')";
         }
 
-        // 2. Detect Contact column
         $contactExpr = 'NULL';
         if (Schema::hasColumn('resident', 'Contact_Number')) {
             $contactExpr = 'resident.Contact_Number';
