@@ -1415,6 +1415,136 @@
                     </form>
                 </article>
             </section>
+            <!-- INCIDENT SEVERITY GOVERNANCE (PUNONG BARANGAY / SUPER ADMIN ONLY) -->
+            <section class="panels" style="margin-top: 24px;">
+                <!-- Card 1: Manage Preset Severity Levels (Add New / Edit Rank & Color) -->
+                <article class="card">
+                    <div style="margin-bottom: 16px;">
+                        <h2 style="margin: 0;">Incident Severity Presets</h2>
+                        <p class="subtext">Define custom severity tiers (e.g., Minor, Low, Medium, High, Critical) and their priority ranking weight.</p>
+                    </div>
+
+                    @if ($errors->has('severity_config'))
+                        <p class="badge alert" style="margin-bottom: 12px;">{{ $errors->first('severity_config') }}</p>
+                    @endif
+
+                    <!-- Add New Preset Severity Form -->
+                    <form class="admin-form" method="POST" action="{{ route('admin.severities.store') }}" style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid #e2e8f0;">
+                        @csrf
+                        <span class="form-section-label">Add New Preset Severity</span>
+                        <div class="form-grid">
+                            <label class="form-field">Severity Name
+                                <input type="text" name="name" placeholder="e.g. Minor or Emergency" required>
+                            </label>
+                            <label class="form-field">Priority Rank (1 = Lowest, 10 = Highest)
+                                <input type="number" name="rank_order" min="1" max="10" value="3" required>
+                            </label>
+                            <label class="form-field">Badge Color
+                                <select name="color_theme" style="padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font: inherit;">
+                                    <option value="red">Red (Critical / Emergency)</option>
+                                    <option value="orange">Orange (High)</option>
+                                    <option value="yellow" selected>Yellow (Medium)</option>
+                                    <option value="green">Green (Low / Minor)</option>
+                                    <option value="blue">Blue (Informational)</option>
+                                    <option value="slate">Gray (Neutral)</option>
+                                </select>
+                            </label>
+                        </div>
+                        <button type="submit" class="form-submit" style="margin-top: 12px;">Add Preset Severity</button>
+                    </form>
+
+                    <!-- Existing Preset Severities Table (Editable Inline) -->
+                    <div class="table-wrap" style="overflow-x: auto;">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Severity Label</th>
+                                    <th>Rank Weight</th>
+                                    <th>Badge Color</th>
+                                    <th style="text-align: center;">Save</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($severityPresets ?? [] as $preset)
+                                    <tr>
+                                        <form method="POST" action="{{ route('admin.severities.update') }}">
+                                            @csrf
+                                            <input type="hidden" name="severity_id" value="{{ $preset->Severity_ID }}">
+                                            <td>
+                                                <input type="text" name="name" value="{{ $preset->Name }}" required style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; width: 130px;">
+                                            </td>
+                                            <td>
+                                                <input type="number" name="rank_order" min="1" max="10" value="{{ $preset->Rank_Order }}" required style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; width: 70px;">
+                                            </td>
+                                            <td>
+                                                <select name="color_theme" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem;">
+                                                    @foreach (['red' => 'Red', 'orange' => 'Orange', 'yellow' => 'Yellow', 'green' => 'Green', 'blue' => 'Blue', 'slate' => 'Gray'] as $val => $label)
+                                                        <option value="{{ $val }}" {{ ($preset->Color_Theme ?? 'yellow') === $val ? 'selected' : '' }}>{{ $label }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </td>
+                                            <td style="text-align: center;">
+                                                <button type="submit" class="form-submit" style="padding: 6px 12px; font-size: 0.78rem;">Update</button>
+                                            </td>
+                                        </form>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+
+                <!-- Card 2: Map Pre-Defined Incident Types to Preset Severities -->
+                <article class="card">
+                    <div style="margin-bottom: 16px;">
+                        <h2 style="margin: 0;">Pre-Defined Incident Severity Mapping</h2>
+                        <p class="subtext">Set the default severity level for each pre-defined incident category (e.g., set Physical Altercation to Critical or Minor).</p>
+                    </div>
+
+                    <div class="table-wrap" style="overflow-x: auto;">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Pre-Defined Incident Type</th>
+                                    <th>Assigned Default Severity</th>
+                                    <th style="text-align: center;">Apply</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($incidentCategories ?? [] as $cat)
+                                    @php
+                                        $catId = $cat->Category_Id ?? $cat->Category_ID ?? null;
+                                        $assignedSev = $cat->Default_Severity ?? 'Medium';
+                                    @endphp
+                                    <tr>
+                                        <td><strong>{{ $cat->Category }}</strong></td>
+                                        <form method="POST" action="{{ route('admin.incident-types.severity') }}">
+                                            @csrf
+                                            <input type="hidden" name="category_id" value="{{ $catId }}">
+                                            <td>
+                                                <select name="default_severity" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 0.82rem; font-weight: 600;">
+                                                    @foreach ($severityPresets ?? [] as $preset)
+                                                        <option value="{{ $preset->Name }}" {{ strcasecmp($assignedSev, $preset->Name) === 0 ? 'selected' : '' }}>
+                                                            {{ $preset->Name }} (Rank {{ $preset->Rank_Order }})
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </td>
+                                            <td style="text-align: center;">
+                                                <button type="submit" class="form-submit" style="padding: 6px 12px; font-size: 0.78rem;">Save</button>
+                                            </td>
+                                        </form>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" style="text-align: center; color: #64748b; padding: 20px;">No pre-defined incident categories found.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
         </section>
 
         <!-- Password Change & Super Admin Re-Verification Modal -->
@@ -1455,6 +1585,7 @@
                         </button>
                     </div>
                 </form>
+                
             </div>
         </div>
 
