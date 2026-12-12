@@ -126,6 +126,37 @@ class DashboardController extends Controller
             }
         }
 
+        // Compute Overall (All-Time) Incident Report metrics broken down by active severity presets
+        $overallIncidentTotal = DB::table('incident_blotter')->count();
+
+        $overallSeverityCounts = [];
+        foreach ($severityPresets as $preset) {
+            $overallSeverityCounts[$preset->Name] = 0;
+        }
+
+        if ($hasSeverityCol) {
+            $groupedOverall = DB::table('incident_blotter')
+                ->select('Severity', DB::raw('COUNT(*) as total'))
+                ->groupBy('Severity')
+                ->pluck('total', 'Severity');
+
+            foreach ($groupedOverall as $sevName => $count) {
+                $matchedKey = null;
+                foreach ($overallSeverityCounts as $presetName => $existingVal) {
+                    if (strcasecmp(trim((string) $presetName), trim((string) $sevName)) === 0) {
+                        $matchedKey = $presetName;
+                        break;
+                    }
+                }
+
+                if ($matchedKey !== null) {
+                    $overallSeverityCounts[$matchedKey] += (int) $count;
+                } else {
+                    $overallSeverityCounts[$sevName] = (int) $count;
+                }
+            }
+        }
+
         // Fetch pre-defined incident categories for Case Monitoring filtering & Super Admin mapping
         $incidentCategories = Schema::hasTable('incident_types')
             ? DB::table('incident_types')->orderBy('Category', 'asc')->get()
@@ -169,12 +200,14 @@ class DashboardController extends Controller
             : 'overview';
 
         return view('admin.dashboard', array_merge($dashboardData, [
-            'caseRecords'         => $isBhw ? collect() : $this->residentService->getIncidentCases(),
-            'dailyIncidentTotal'  => $dailyIncidentTotal,
-            'dailySeverityCounts' => $dailySeverityCounts,
-            'incidentCategories'  => $incidentCategories,
-            'severityPresets'     => $severityPresets,
-            'events'              => $events,
+            'caseRecords'           => $isBhw ? collect() : $this->residentService->getIncidentCases(),
+            'dailyIncidentTotal'    => $dailyIncidentTotal,
+            'dailySeverityCounts'   => $dailySeverityCounts,
+            'overallIncidentTotal'  => $overallIncidentTotal,
+            'overallSeverityCounts' => $overallSeverityCounts,
+            'incidentCategories'    => $incidentCategories,
+            'severityPresets'       => $severityPresets,
+            'events'                => $events,
             'eventsList'          => $events,
             'eventRegistrations'  => $this->residentRepository->getEventRegistrations($selectedEventFilter),
             'selectedEventFilter' => $selectedEventFilter,
